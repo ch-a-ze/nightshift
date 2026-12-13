@@ -29,7 +29,7 @@ screen, and nothing else.
 
 Updates install themselves: Tampermonkey checks for a new version about once a day.
 
-Found a problem or have an idea? **[Join the Nightshift Discord](https://discord.gg/DATsHqbvjM)** and post in #bug-reports or #suggestions. New versions are announced in #announcements.
+Found a problem? **[Join the Nightshift Discord](https://discord.gg/DATsHqbvjM)** and post it in #bug-reports. New versions are announced in #announcements. The server is just for bug reports and announcements, not general chat.
 
 ## Using it
 
