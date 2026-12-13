@@ -1,13 +1,13 @@
 // ==UserScript==
 // @name         Nightshift — dark theme for Nitro Type
 // @namespace    nightshift-nitrotype
-// @version      1.0.1
+// @version      1.0.2
 // @description  A soft dark theme for Nitro Type: 18 gradient colors that can change on their own, a Winter Night track with snowfall, a race that fills your screen, and a clean stats layout for Mod Suite. Fan-made; not affiliated with Nitro Type.
 // @author       speedyspeedster724
 // @license      Copyright speedyspeedster724
 // @contributionURL https://www.nitrotype.com/racer/speedyspeedster724
 // @homepageURL  https://github.com/ch-a-ze/nightshift
-// @supportURL   https://github.com/ch-a-ze/nightshift/issues
+// @supportURL   https://discord.gg/DATsHqbvjM
 // @updateURL    https://raw.githubusercontent.com/ch-a-ze/nightshift/main/nightshift.user.js
 // @downloadURL  https://raw.githubusercontent.com/ch-a-ze/nightshift/main/nightshift.user.js
 // @match        https://www.nitrotype.com/*
