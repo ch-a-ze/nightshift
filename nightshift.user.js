@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Nightshift — dark theme for Nitro Type
 // @namespace    nightshift-nitrotype
-// @version      1.0.4
+// @version      1.0.5
 // @description  A soft dark theme for Nitro Type: 18 gradient colors that can change on their own, a Winter Night track with snowfall, a race that fills your screen, and a clean stats layout for Mod Suite. Fan-made; not affiliated with Nitro Type.
 // @author       speedyspeedster724
 // @license      Copyright speedyspeedster724
@@ -841,7 +841,7 @@
   }
   /* on small windows the race can be narrower than the stats need: the stats keep 1000px, centered.
      1.0.4: a window narrower than that shrinks the stats evenly to fit (--ntd-szoom, set by the script), so nothing is cut off */
-  ${R}[data-ntd-size] .nt-stats-root[data-ntd-stats] { width: auto !important; max-width: none !important; margin-inline: min(0px, calc((100% - 1000px) / 2)) !important; zoom: var(--ntd-szoom, 1); }
+  ${R}[data-ntd-size] .nt-stats-root[data-ntd-stats] { width: auto !important; max-width: none !important; margin-inline: min(0px, calc((100% - var(--ntd-smin, 1000px)) / 2)) !important; zoom: var(--ntd-szoom, 1); }
   ${R} .nt-stats-root[data-ntd-stats] :is(.nt-stats-body, .nt-stats-right-section, .nt-stats-info),
   ${R} .nt-stats-root[data-ntd-stats] .nt-stats-metric-row:not(:has(.nt-stats-metric-avg-speed)) { display: contents !important; }
 
@@ -1082,11 +1082,19 @@
       var(--ntd-g) [c3s] calc(var(--ntd-cw3) * .56) [c3m] calc(var(--ntd-cw3) * .44) [c3x c3e] !important;
   }
   /* wider windows: one long, short row. Your racing: last race and average | session and goal.
-     Career: races and team | played and real time | season. Each group sized to fit, the whole row centered. */
+     Career: races and team | played and real time | season. Each group sized to fit, the whole row centered.
+     1.0.5: used whenever the window has room for it (about 1150px), however big the race is: the row may reach
+     a little past the race's sides (it has no box, so nothing looks cut). Its text grows with a big race only as
+     far as the window has room (--ntd-sfmax, set by the script). */
   ${R}[data-ntd-dcdone]:not([data-ntd-snarrow]) .nt-stats-root[data-ntd-stats] {
+    --ntd-sf: clamp(1, var(--ntd-zoom, 1), var(--ntd-sfmax, 1.1));
+    --ntd-smin: calc(1150px + (var(--ntd-sf) - 1) * 1600px);
     --ntd-sg: calc(34px * var(--ntd-sf));
     grid-template-columns: [c2s] auto [c2m] auto [c2e] var(--ntd-g) [c3s] auto [c3m] auto [c3x] minmax(calc(210px * var(--ntd-sf)), auto) [c3e] !important;
     grid-template-rows: [hd] var(--ntd-hd) [sp] calc(5px * var(--ntd-sf)) [r1] auto [r2] auto [r3] 0 [cb] 6px [tb] auto !important;
+  }
+  ${R}[data-ntd-dcdone]:not([data-ntd-snarrow]):not([data-ntd-size]) .nt-stats-root[data-ntd-stats] {
+    width: auto !important; max-width: none !important; margin-inline: min(0px, calc((100% - var(--ntd-smin)) / 2)) !important;
   }
   ${R}[data-ntd-dcdone]:not([data-ntd-snarrow]) .nt-stats-root:where([data-ntd-stats]) .nt-stats-metric-row:has(.nt-stats-metric-avg-speed) { grid-area: hd / c2s / r3 / c2m; }
   ${R}[data-ntd-dcdone]:not([data-ntd-snarrow]) .nt-stats-root:where([data-ntd-stats]) :is(.nt-stats-metric-session-races, .nt-race-goal-metric) {
@@ -1132,7 +1140,9 @@
   /* ================= Settings UI (v9 redesign) ================= */
   #nt-dark-ui { position: fixed; right: 10px; bottom: 10px; z-index: 2147483647;
     font: 500 12px/1.3 system-ui, -apple-system, 'Segoe UI', sans-serif; color: #e4e7f1;
-    display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
+    display: flex; flex-direction: column; align-items: flex-end; gap: 8px;
+    pointer-events: none; }   /* 1.0.5: the closed menu still takes up room here; clicks go through to the page */
+  #nt-dark-ui .ntd-open-btn { pointer-events: auto; }
   #nt-dark-ui * { box-sizing: border-box; }
   #nt-dark-ui #ntd-panel button { font: inherit; }
 
@@ -2246,14 +2256,30 @@
       if (b.height > 2 && b.top >= r.bottom - 4) bottom = Math.max(bottom, b.bottom);
     }
     const under = bottom - r.bottom;                         // height of the stats + gap
-    // on narrow windows the stats reach under the Configure / Theme corner buttons: end the stats above them
+    const zw = (W - 2 * Math.max(36, W * 0.025)) / 1024;
+    const zFor = (c) => (H - raceTop - under - 6 - c) / 620;
+    // 1.0.4: 'wide' fills the width but is never wider than the window (it used to stay at full size on small windows)
+    let z = sizeMode === 'wide' ? Math.max(0.66, Math.min(1.8, zw)) : Math.max(0.66, Math.min(1.8, zw, zFor(0)));
+    // on narrow windows the stats reach under the Configure / Theme corner buttons: end the stats above them.
+    // 1.0.5: only when they would really reach a button, worked out from where they would sit at the new size
+    // (centered; as wide as the race, at least 1000px, or the long row's width), so it can't flip back and forth
     let corner = 0;
     const st = document.querySelector('.nt-stats-root');
-    if (st && st.offsetParent) { const sr = st.getBoundingClientRect(); if (sr.left < 140 || sr.right > W - 140) corner = 44; }
-    const zw = (W - 2 * Math.max(36, W * 0.025)) / 1024;
-    const zh = (H - raceTop - under - 6 - corner) / 620;
-    // 1.0.4: 'wide' fills the width but is never wider than the window (it used to stay at full size on small windows)
-    let z = sizeMode === 'wide' ? Math.max(0.66, Math.min(1.8, zw)) : Math.max(0.66, Math.min(1.8, zw, zh));
+    if (sizeMode !== 'wide' && st && st.offsetParent) {
+      let sw = 1024 * z;
+      if (st.hasAttribute('data-ntd-stats')) {
+        const longRow = de.hasAttribute('data-ntd-dcdone') && !de.hasAttribute('data-ntd-snarrow');
+        const sf = Math.max(1, Math.min(z, parseFloat(de.style.getPropertyValue('--ntd-sfmax')) || 1.1));
+        sw = Math.min(W - 24, Math.max(sw, longRow ? 1150 + (sf - 1) * 1600 : 1000));
+      }
+      const sl = (W - sw) / 2, sr = sl + sw;
+      for (const b of [btn, document.querySelector('.ntcfg-open-btn')]) {
+        if (!b) continue;
+        const br = b.getBoundingClientRect();
+        if (br.width && sl < br.right + 8 && br.left - 8 < sr) corner = Math.max(corner, Math.min(60, H - br.top + 4));
+      }
+      if (corner) z = Math.max(0.66, Math.min(z, zFor(corner)));
+    }
     // 1.0.4: with nothing under the race (no Mod Suite stats), the dashboard reaches the bottom corners, where the Theme
     // button (and Mod Suite's Configure) sit. The race then stays clear of them: a little narrower or a little shorter.
     if (sizeMode !== 'wide' && under < 8 && !corner) {
@@ -2349,19 +2375,21 @@
     de.style.setProperty('--ntd-zoom', String(zoomNow));
     narrowTick();
   }
-  // v16.1 / v17.1: on a narrow race the "all done" layout keeps two equal columns instead of one long row.
-  // Worked out from the race size itself (not measured later), so the stats never switch layout after they appear.
+  // v16.1 / v17.1: on a narrow window the "all done" layout keeps two equal columns instead of one long row.
+  // 1.0.5: worked out from the window's width alone (it used to be the race's size, so with Mod Suite's stats under
+  // the race the long row almost never showed). It never depends on the race size, so it can't flip back and forth.
   function narrowTick() {
     const de = document.documentElement;
     // 1.0.4: a window narrower than the stats need (1000px): they shrink evenly to fit, with a little room at the sides
     const sz = Math.min(1, (de.clientWidth - 24) / 1000);
     const szv = sz > 0.3 && sz < 0.995 ? sz.toFixed(3) : '';
     if (de.style.getPropertyValue('--ntd-szoom') !== szv) { if (szv) de.style.setProperty('--ntd-szoom', szv); else de.style.removeProperty('--ntd-szoom'); }
-    let w;
-    if (de.hasAttribute('data-ntd-size')) w = Math.max(1000, 1024 * zoomNow);
-    else { const sr = document.querySelector('.nt-stats-root[data-ntd-stats]'); if (!sr) return; w = sr.getBoundingClientRect().width; }
-    const narrow = w < 1150;
+    const avail = de.clientWidth - 24;          // the long row needs 1150px, with a little room at the window's sides
+    const narrow = avail < 1150;
     if (narrow !== de.hasAttribute('data-ntd-snarrow')) { if (narrow) de.setAttribute('data-ntd-snarrow', ''); else de.removeAttribute('data-ntd-snarrow'); }
+    const cap = narrow ? 1.1 : Math.min(1.1, 1 + (avail - 1150) / 1600);
+    const capv = cap < 1.099 ? cap.toFixed(3) : '';
+    if (de.style.getPropertyValue('--ntd-sfmax') !== capv) { if (capv) de.style.setProperty('--ntd-sfmax', capv); else de.style.removeProperty('--ntd-sfmax'); }
   }
   // v1.0.3: some Mod Suite versions don't mark their stats panel with data-ntcfg-stats-panel. Nightshift marks it
   // itself (data-ntd-stats), and only when every part the column layout places is there and recognized; a panel it
