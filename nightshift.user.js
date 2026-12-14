@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Nightshift — dark theme for Nitro Type
 // @namespace    nightshift-nitrotype
-// @version      1.0.2
+// @version      1.0.3
 // @description  A soft dark theme for Nitro Type: 18 gradient colors that can change on their own, a Winter Night track with snowfall, a race that fills your screen, and a clean stats layout for Mod Suite. Fan-made; not affiliated with Nitro Type.
 // @author       speedyspeedster724
 // @license      Copyright speedyspeedster724
@@ -804,7 +804,7 @@
     box-shadow: none !important; border-color: transparent !important; backdrop-filter: none !important;
   }
   ${R} .nt-stats-root .card::before, ${R} .nt-stats-root .card::after { background-image: none !important; box-shadow: none !important; }
-  ${R} .nt-stats-root[data-ntcfg-stats-panel] {
+  ${R} .nt-stats-root[data-ntd-stats] {
     --ntd-sf: clamp(1, var(--ntd-zoom, 1), 1.1);
     --ntd-g: 40px;                                            /* space between columns (the rule sits in the middle) */
     --ntd-cw3: calc((100% - 2 * var(--ntd-g)) / 3);           /* one column: a third of the race */
@@ -822,230 +822,230 @@
     text-align: left !important;
   }
   /* on small windows the race can be narrower than the stats need: the stats keep 1000px, centered */
-  ${R}[data-ntd-size] .nt-stats-root[data-ntcfg-stats-panel] { width: auto !important; max-width: none !important; margin-inline: min(0px, calc((100% - 1000px) / 2)) !important; }
-  ${R} .nt-stats-root[data-ntcfg-stats-panel] :is(.nt-stats-body, .nt-stats-right-section, .nt-stats-info),
-  ${R} .nt-stats-root[data-ntcfg-stats-panel] .nt-stats-metric-row:not(:has(.nt-stats-metric-avg-speed)) { display: contents !important; }
+  ${R}[data-ntd-size] .nt-stats-root[data-ntd-stats] { width: auto !important; max-width: none !important; margin-inline: min(0px, calc((100% - 1000px) / 2)) !important; }
+  ${R} .nt-stats-root[data-ntd-stats] :is(.nt-stats-body, .nt-stats-right-section, .nt-stats-info),
+  ${R} .nt-stats-root[data-ntd-stats] .nt-stats-metric-row:not(:has(.nt-stats-metric-avg-speed)) { display: contents !important; }
 
   /* thin vertical rules between the columns, fading out at the top and bottom */
-  ${R} .nt-stats-root[data-ntcfg-stats-panel]::before, ${R} .nt-stats-root[data-ntcfg-stats-panel]::after {
+  ${R} .nt-stats-root[data-ntd-stats]::before, ${R} .nt-stats-root[data-ntd-stats]::after {
     content: ''; display: block; position: static; grid-row: hd / cb; align-self: stretch; justify-self: center; width: 1px;
     background: linear-gradient(180deg, transparent, var(--ntd-rule) 22%, var(--ntd-rule) 78%, transparent) !important;
   }
-  ${R} .nt-stats-root[data-ntcfg-stats-panel]::before { grid-column: c1e / c2s; }
-  ${R} .nt-stats-root[data-ntcfg-stats-panel]::after  { grid-column: c2e / c3s; }
+  ${R} .nt-stats-root[data-ntd-stats]::before { grid-column: c1e / c2s; }
+  ${R} .nt-stats-root[data-ntd-stats]::after  { grid-column: c2e / c3s; }
 
   /* column titles: a short bar in your color, the title, and a rule underneath that fades to the right */
-  ${R} .nt-stats-root[data-ntcfg-stats-panel] .nt-stats-info::before, ${R} .nt-stats-root[data-ntcfg-stats-panel] .nt-stats-info::after,
-  ${R} .nt-stats-root .daily-challenge-list--heading {
+  ${R} .nt-stats-root[data-ntd-stats] .nt-stats-info::before, ${R} .nt-stats-root[data-ntd-stats] .nt-stats-info::after,
+  ${R} .nt-stats-root:where([data-ntd-stats]) .daily-challenge-list--heading {
     display: flex !important; align-items: center; gap: 8px; box-sizing: border-box; height: var(--ntd-hd); min-width: 0;
     margin: 0 !important; padding: 0 0 0 11px !important; white-space: nowrap; overflow: hidden;
     font-size: calc(14px * var(--ntd-sf)) !important; font-weight: 700 !important; letter-spacing: .2px; line-height: 1.2 !important; color: var(--ntd-soft) !important;
     background: linear-gradient(180deg, var(--ntd-accent), var(--ntd-accent2)) 0 calc(50% - 1px) / 3px calc(13px * var(--ntd-sf)) no-repeat,
       linear-gradient(90deg, var(--ntd-rule), var(--ntd-rule) 55%, transparent) 0 100% / 100% 1px no-repeat !important;
   }
-  ${R} .nt-stats-root .daily-challenge-list--heading::before { display: none !important; }
-  ${R} .nt-stats-root[data-ntcfg-stats-panel] .nt-stats-info::before { content: 'Your racing'; grid-area: hd / c2s / hd / c2e; }
-  ${R} .nt-stats-root[data-ntcfg-stats-panel] .nt-stats-info::after  { content: 'Career'; grid-area: hd / c3s / hd / c3e; }
+  ${R} .nt-stats-root:where([data-ntd-stats]) .daily-challenge-list--heading::before { display: none !important; }
+  ${R} .nt-stats-root[data-ntd-stats] .nt-stats-info::before { content: 'Your racing'; grid-area: hd / c2s / hd / c2e; }
+  ${R} .nt-stats-root[data-ntd-stats] .nt-stats-info::after  { content: 'Career'; grid-area: hd / c3s / hd / c3e; }
 
   /* ---- column 1: Daily Challenges ---- */
-  ${R} .nt-stats-root[data-ntcfg-stats-panel] .nt-stats-left-section {
+  ${R} .nt-stats-root[data-ntd-stats] .nt-stats-left-section {
     grid-column: c1s / c1e; grid-row: hd / cb; align-self: stretch !important; min-width: 0; margin: 0 !important; padding: 0 !important;
     display: flex !important; flex-direction: column; row-gap: 0 !important;
   }
-  ${R} .nt-stats-root :is(.nt-stats-daily-challenges, .daily-challenge-list) {
+  ${R} .nt-stats-root:where([data-ntd-stats]) :is(.nt-stats-daily-challenges, .daily-challenge-list) {
     flex: 1; display: flex !important; flex-direction: column; width: auto !important; max-width: none !important; margin: 0 !important; padding: 0 !important;
   }
-  ${R} .nt-stats-root :is(.daily-challenge-list--arriving, .daily-challenge-list--arriving-label) {
+  ${R} .nt-stats-root:where([data-ntd-stats]) :is(.daily-challenge-list--arriving, .daily-challenge-list--arriving-label) {
     color: var(--ntd-lab) !important; font-size: calc(11.5px * var(--ntd-sf)) !important; font-weight: 600 !important; margin-left: auto !important;
   }
-  ${R} .nt-stats-root .daily-challenge-list--challenges {
+  ${R} .nt-stats-root:where([data-ntd-stats]) .daily-challenge-list--challenges {
     flex: 1; display: flex !important; flex-direction: column; justify-content: space-around; gap: calc(7px * var(--ntd-sf));
     margin: 0 !important; padding: calc(5px * var(--ntd-sf)) 0 0 !important;
   }
   /* each challenge: name, then "Earn 3.2k XP" / "9 / 13" / "✓ Done" on the same line, bar underneath */
-  ${R} .nt-stats-root .daily-challenge-progress {
+  ${R} .nt-stats-root:where([data-ntd-stats]) .daily-challenge-progress {
     display: grid !important; grid-template-columns: minmax(0, 1fr) auto auto; column-gap: 10px !important; row-gap: 5px !important;
     align-items: baseline !important; margin: 0 !important; padding: 0 !important; min-height: 0 !important;
   }
-  ${R} .nt-stats-root :is(.daily-challenge-progress--info, .daily-challenge-progress--requirements) { display: contents !important; }
-  ${R} .nt-stats-root .daily-challenge-progress--name {
+  ${R} .nt-stats-root:where([data-ntd-stats]) :is(.daily-challenge-progress--info, .daily-challenge-progress--requirements) { display: contents !important; }
+  ${R} .nt-stats-root:where([data-ntd-stats]) .daily-challenge-progress--name {
     grid-area: 1 / 1; min-width: 0 !important; overflow: hidden !important; position: relative;
     color: var(--ntd-val) !important; font-size: calc(13.5px * var(--ntd-sf)) !important;
   }
-  ${R} .nt-stats-root .daily-challenge-progress--name * { font-size: inherit !important; }
-  ${R} .nt-stats-root .daily-challenge-progress--name > div { height: auto !important; position: static !important; }
-  ${R} .nt-stats-root .daily-challenge-progress--name > div > div {
+  ${R} .nt-stats-root:where([data-ntd-stats]) .daily-challenge-progress--name * { font-size: inherit !important; }
+  ${R} .nt-stats-root:where([data-ntd-stats]) .daily-challenge-progress--name > div { height: auto !important; position: static !important; }
+  ${R} .nt-stats-root:where([data-ntd-stats]) .daily-challenge-progress--name > div > div {
     position: static !important; transform: none !important; left: auto !important;
     white-space: normal !important; overflow-wrap: anywhere; line-height: 1.25; display: block !important;   /* a long name wraps, never cut */
   }
-  ${R} .nt-stats-root .daily-challenge-progress--status {
+  ${R} .nt-stats-root:where([data-ntd-stats]) .daily-challenge-progress--status {
     grid-area: 1 / 2; position: static !important; white-space: nowrap !important; transform: none !important; font-style: normal !important;
     color: var(--ntd-lab) !important; font-size: calc(11.5px * var(--ntd-sf)) !important; margin: 0 !important;
   }
-  ${R} .nt-stats-root .daily-challenge-progress--progress { grid-column: 1 / -1; grid-row: 2; margin: 0 !important; }
-  ${R} .nt-stats-root .daily-challenge-progress--progress-bar-container { height: 5px !important; margin: 0 !important; }
-  ${R} .nt-stats-root .daily-challenge-progress--badge {
+  ${R} .nt-stats-root:where([data-ntd-stats]) .daily-challenge-progress--progress { grid-column: 1 / -1; grid-row: 2; margin: 0 !important; }
+  ${R} .nt-stats-root:where([data-ntd-stats]) .daily-challenge-progress--progress-bar-container { height: 5px !important; margin: 0 !important; }
+  ${R} .nt-stats-root:where([data-ntd-stats]) .daily-challenge-progress--badge {
     grid-area: 1 / 3; width: auto !important; min-width: 0 !important; height: auto !important; margin: 0 !important; padding: 0 !important;
     display: flex !important; align-items: baseline; gap: 4px; white-space: nowrap; text-align: right; background: none !important;
   }
-  ${R} .nt-stats-root .daily-challenge-progress--badge :is(.daily-challenge-progress--xp, .daily-challenge-progress--xp *) {
+  ${R} .nt-stats-root:where([data-ntd-stats]) .daily-challenge-progress--badge :is(.daily-challenge-progress--xp, .daily-challenge-progress--xp *) {
     color: var(--ntd-val) !important; font-size: calc(12.5px * var(--ntd-sf)) !important; font-weight: 700 !important; line-height: 1.2 !important;
   }
-  ${R} .nt-stats-root .daily-challenge-progress--badge .daily-challenge-progress--divider { margin: 0 2px; color: var(--ntd-lab) !important; }
-  ${R} .nt-stats-root .daily-challenge-progress--badge .daily-challenge-progress--label { display: none !important; }
-  ${R} .nt-stats-root .daily-challenge-progress.is-complete .daily-challenge-progress--status,
-  ${R} .nt-stats-root .daily-challenge-progress.is-complete .daily-challenge-progress--badge > * { display: none !important; }
-  ${R} .nt-stats-root .daily-challenge-progress.is-complete .daily-challenge-progress--badge {
+  ${R} .nt-stats-root:where([data-ntd-stats]) .daily-challenge-progress--badge .daily-challenge-progress--divider { margin: 0 2px; color: var(--ntd-lab) !important; }
+  ${R} .nt-stats-root:where([data-ntd-stats]) .daily-challenge-progress--badge .daily-challenge-progress--label { display: none !important; }
+  ${R} .nt-stats-root:where([data-ntd-stats]) .daily-challenge-progress.is-complete .daily-challenge-progress--status,
+  ${R} .nt-stats-root:where([data-ntd-stats]) .daily-challenge-progress.is-complete .daily-challenge-progress--badge > * { display: none !important; }
+  ${R} .nt-stats-root:where([data-ntd-stats]) .daily-challenge-progress.is-complete .daily-challenge-progress--badge {
     overflow: visible !important; border: 0 !important; border-radius: 0 !important; box-shadow: none !important; background: none !important;
   }
   /* Nitro Type draws its own green circle in this spot: wipe every bit of it before writing "✓ Done" */
-  ${R} .nt-stats-root .daily-challenge-progress.is-complete .daily-challenge-progress--badge::before {
+  ${R} .nt-stats-root:where([data-ntd-stats]) .daily-challenge-progress.is-complete .daily-challenge-progress--badge::before {
     all: unset !important; content: '✓ Done' !important; display: inline !important; white-space: nowrap !important;
     color: hsl(150 34% 60%) !important; font-size: calc(12px * var(--ntd-sf)) !important; font-weight: 700 !important; line-height: 1.2 !important;
   }
-  ${R} .nt-stats-root .daily-challenge-progress.is-complete .daily-challenge-progress--badge::after { content: none !important; display: none !important; }
-  ${R} .nt-stats-root .daily-challenge-progress.is-complete .daily-challenge-progress--name { color: var(--ntd-lab) !important; }
+  ${R} .nt-stats-root:where([data-ntd-stats]) .daily-challenge-progress.is-complete .daily-challenge-progress--badge::after { content: none !important; display: none !important; }
+  ${R} .nt-stats-root:where([data-ntd-stats]) .daily-challenge-progress.is-complete .daily-challenge-progress--name { color: var(--ntd-lab) !important; }
 
   /* ---- numbers and their labels (Mod Suite leaves some blank) ---- */
-  ${R} .nt-stats-root .nt-stats-metric-separator, ${R} .nt-stats-root .nt-stats-metric-heading { display: none !important; }
-  ${R} .nt-stats-root .nt-stats-metric[hidden] { display: none !important; }
-  ${R} .nt-stats-root .nt-stats-metric { white-space: nowrap; margin: 0 !important; text-align: left !important; }
-  ${R} .nt-stats-root .nt-stats-info { text-align: left !important; }
-  ${R} .nt-stats-root .nt-stats-metric::before {
+  ${R} .nt-stats-root:where([data-ntd-stats]) .nt-stats-metric-separator, ${R} .nt-stats-root:where([data-ntd-stats]) .nt-stats-metric-heading { display: none !important; }
+  ${R} .nt-stats-root:where([data-ntd-stats]) .nt-stats-metric[hidden] { display: none !important; }
+  ${R} .nt-stats-root:where([data-ntd-stats]) .nt-stats-metric { white-space: nowrap; margin: 0 !important; text-align: left !important; }
+  ${R} .nt-stats-root:where([data-ntd-stats]) .nt-stats-info { text-align: left !important; }
+  ${R} .nt-stats-root:where([data-ntd-stats]) .nt-stats-metric::before {
     font-size: calc(10.5px * var(--ntd-sf)); font-weight: 700; text-transform: uppercase; letter-spacing: .08em; color: var(--ntd-lab);
   }
-  ${R} .nt-stats-root .nt-stats-metric-value { color: var(--ntd-val) !important; font-weight: 600 !important; font-variant-numeric: tabular-nums; }
-  ${R} .nt-stats-root .nt-stats-metric-suffix { color: var(--ntd-lab) !important; font-weight: 600 !important; font-size: .74em !important; margin-left: 3px; letter-spacing: .03em; }
-  ${R} .nt-stats-root .nt-stats-metric-suffix-no-space { margin-left: 1px; }
+  ${R} .nt-stats-root:where([data-ntd-stats]) .nt-stats-metric-value { color: var(--ntd-val) !important; font-weight: 600 !important; font-variant-numeric: tabular-nums; }
+  ${R} .nt-stats-root:where([data-ntd-stats]) .nt-stats-metric-suffix { color: var(--ntd-lab) !important; font-weight: 600 !important; font-size: .74em !important; margin-left: 3px; letter-spacing: .03em; }
+  ${R} .nt-stats-root:where([data-ntd-stats]) .nt-stats-metric-suffix-no-space { margin-left: 1px; }
 
   /* ---- column 2: Your racing. "Last race" and "Average" side by side: big speed, then accuracy, time, place ---- */
-  ${R} .nt-stats-root .nt-stats-metric-row:has(.nt-stats-metric-avg-speed) {
+  ${R} .nt-stats-root:where([data-ntd-stats]) .nt-stats-metric-row:has(.nt-stats-metric-avg-speed) {
     grid-column: c2s / c2e; grid-row: hd / r3; align-self: stretch; min-width: 0; margin: 0 !important;
     padding: calc(var(--ntd-hd) + 6px * var(--ntd-sf)) 0 calc(2px * var(--ntd-sf)) !important;
     display: grid !important; grid-template-columns: [l1] auto [l2] auto [l3] auto [mid] minmax(calc(34px * var(--ntd-sf)), 1fr) [a1] auto [a2] auto [aend];
     grid-template-rows: [lab] auto [big] auto [sub] auto; align-content: center; align-items: baseline; gap: calc(2px * var(--ntd-sf)) 0 !important;
   }
-  ${R} .nt-stats-root .nt-stats-metric-row:has(.nt-stats-metric-avg-speed)::before,
-  ${R} .nt-stats-root .nt-stats-metric-row:has(.nt-stats-metric-avg-speed)::after {
+  ${R} .nt-stats-root:where([data-ntd-stats]) .nt-stats-metric-row:has(.nt-stats-metric-avg-speed)::before,
+  ${R} .nt-stats-root:where([data-ntd-stats]) .nt-stats-metric-row:has(.nt-stats-metric-avg-speed)::after {
     font-size: calc(10.5px * var(--ntd-sf)); font-weight: 700; text-transform: uppercase; letter-spacing: .08em; color: var(--ntd-lab); white-space: nowrap;
   }
-  ${R} .nt-stats-root .nt-stats-metric-row:has(.nt-stats-metric-avg-speed)::before { content: 'Last race'; grid-area: lab / l1 / lab / mid; }
-  ${R} .nt-stats-root .nt-stats-metric-row:has(.nt-stats-metric-avg-speed)::after  { content: 'Average'; grid-area: lab / a1 / lab / aend; }
-  ${R} .nt-stats-root .nt-stats-metric-row:has(.nt-stats-metric-avg-speed) .nt-stats-metric { display: block !important; min-width: 0; }
-  ${R} .nt-stats-root .nt-stats-metric-last-speed    { grid-area: big / l1 / big / mid; position: relative; }
-  ${R} .nt-stats-root .nt-stats-metric-avg-speed     { grid-area: big / a1 / big / aend; }
-  ${R} .nt-stats-root .nt-stats-metric-last-accuracy { grid-area: sub / l1; }
-  ${R} .nt-stats-root .nt-stats-metric-last-time     { grid-area: sub / l2; }
-  ${R} .nt-stats-root .nt-stats-metric-last-place    { grid-area: sub / l3; }
-  ${R} .nt-stats-root .nt-stats-metric-avg-accuracy  { grid-area: sub / a1; }
-  ${R} .nt-stats-root .nt-stats-metric-avg-time      { grid-area: sub / a2; }
-  ${R} .nt-stats-root :is(.nt-stats-metric-last-accuracy, .nt-stats-metric-last-time, .nt-stats-metric-avg-accuracy) { margin-right: calc(13px * var(--ntd-sf)) !important; }
-  ${R} .nt-stats-root .nt-stats-metric-row:has(.nt-stats-metric-avg-speed) .nt-stats-metric:not(.nt-stats-metric-last-speed, .nt-stats-metric-avg-speed) .nt-stats-metric-value { font-size: calc(14px * var(--ntd-sf)) !important; }
-  ${R} .nt-stats-root .nt-stats-metric-row :is(.nt-stats-metric-last-speed, .nt-stats-metric-avg-speed) .nt-stats-metric-value {
+  ${R} .nt-stats-root:where([data-ntd-stats]) .nt-stats-metric-row:has(.nt-stats-metric-avg-speed)::before { content: 'Last race'; grid-area: lab / l1 / lab / mid; }
+  ${R} .nt-stats-root:where([data-ntd-stats]) .nt-stats-metric-row:has(.nt-stats-metric-avg-speed)::after  { content: 'Average'; grid-area: lab / a1 / lab / aend; }
+  ${R} .nt-stats-root:where([data-ntd-stats]) .nt-stats-metric-row:has(.nt-stats-metric-avg-speed) .nt-stats-metric { display: block !important; min-width: 0; }
+  ${R} .nt-stats-root:where([data-ntd-stats]) .nt-stats-metric-last-speed    { grid-area: big / l1 / big / mid; position: relative; }
+  ${R} .nt-stats-root:where([data-ntd-stats]) .nt-stats-metric-avg-speed     { grid-area: big / a1 / big / aend; }
+  ${R} .nt-stats-root:where([data-ntd-stats]) .nt-stats-metric-last-accuracy { grid-area: sub / l1; }
+  ${R} .nt-stats-root:where([data-ntd-stats]) .nt-stats-metric-last-time     { grid-area: sub / l2; }
+  ${R} .nt-stats-root:where([data-ntd-stats]) .nt-stats-metric-last-place    { grid-area: sub / l3; }
+  ${R} .nt-stats-root:where([data-ntd-stats]) .nt-stats-metric-avg-accuracy  { grid-area: sub / a1; }
+  ${R} .nt-stats-root:where([data-ntd-stats]) .nt-stats-metric-avg-time      { grid-area: sub / a2; }
+  ${R} .nt-stats-root:where([data-ntd-stats]) :is(.nt-stats-metric-last-accuracy, .nt-stats-metric-last-time, .nt-stats-metric-avg-accuracy) { margin-right: calc(13px * var(--ntd-sf)) !important; }
+  ${R} .nt-stats-root:where([data-ntd-stats]) .nt-stats-metric-row:has(.nt-stats-metric-avg-speed) .nt-stats-metric:not(.nt-stats-metric-last-speed, .nt-stats-metric-avg-speed) .nt-stats-metric-value { font-size: calc(14px * var(--ntd-sf)) !important; }
+  ${R} .nt-stats-root:where([data-ntd-stats]) .nt-stats-metric-row :is(.nt-stats-metric-last-speed, .nt-stats-metric-avg-speed) .nt-stats-metric-value {
     font-size: calc(26px * var(--ntd-sf)) !important; font-weight: 700 !important; letter-spacing: -.01em; line-height: 1.1;
   }
   /* how the last race compares with your average: a small colored number beside "Last race" */
-  ${R} .nt-stats-root .nt-stats-metric-last-speed::after {
+  ${R} .nt-stats-root:where([data-ntd-stats]) .nt-stats-metric-last-speed::after {
     content: attr(data-ntd-delta); position: absolute; right: 0; bottom: calc(100% + 2px * var(--ntd-sf)); white-space: nowrap;
     font-size: calc(11.5px * var(--ntd-sf)); font-weight: 700; line-height: 1.2; color: hsl(355 48% 66%);
   }
-  ${R} .nt-stats-root .nt-stats-metric-last-speed[data-ntd-dir="up"]::after { color: hsl(150 34% 60%); }
+  ${R} .nt-stats-root:where([data-ntd-stats]) .nt-stats-metric-last-speed[data-ntd-dir="up"]::after { color: hsl(150 34% 60%); }
 
   /* label on the left, number on the right, a thin rule under each */
-  ${R} .nt-stats-root :is(.nt-stats-metric-session-races, .nt-race-goal-metric, .nt-stats-metric-total-races, .nt-stats-metric-team-races,
+  ${R} .nt-stats-root:where([data-ntd-stats]) :is(.nt-stats-metric-session-races, .nt-race-goal-metric, .nt-stats-metric-total-races, .nt-stats-metric-team-races,
     .nt-stats-metric-playtime, .nt-stats-metric-rta) {
     display: flex !important; align-items: baseline; justify-content: space-between; column-gap: 10px; min-width: 0;
     padding: calc(5px * var(--ntd-sf)) 0 !important;
     background: linear-gradient(90deg, transparent, var(--ntd-rule) 8%, var(--ntd-rule) 92%, transparent) 0 100% / 100% 1px no-repeat !important;
   }
-  ${R} .nt-stats-root :is(.nt-stats-metric-session-races, .nt-race-goal-metric, .nt-stats-metric-total-races, .nt-stats-metric-team-races,
+  ${R} .nt-stats-root:where([data-ntd-stats]) :is(.nt-stats-metric-session-races, .nt-race-goal-metric, .nt-stats-metric-total-races, .nt-stats-metric-team-races,
     .nt-stats-metric-playtime, .nt-stats-metric-rta) .nt-stats-metric-value { font-size: calc(14px * var(--ntd-sf)) !important; }
-  ${R} .nt-stats-root .nt-stats-metric-session-races::before { content: 'Session'; }
+  ${R} .nt-stats-root:where([data-ntd-stats]) .nt-stats-metric-session-races::before { content: 'Session'; }
   /* v17.1: a slim rounded bar under Goal shows how far along you are (75/200 fills a bit over a third) */
-  ${R} .nt-stats-root .nt-race-goal-metric[data-ntd-goal] { position: relative; }
-  ${R} .nt-stats-root .nt-race-goal-metric[data-ntd-goal]::after {
+  ${R} .nt-stats-root:where([data-ntd-stats]) .nt-race-goal-metric[data-ntd-goal] { position: relative; }
+  ${R} .nt-stats-root:where([data-ntd-stats]) .nt-race-goal-metric[data-ntd-goal]::after {
     content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 3px; border-radius: 999px; pointer-events: none;
     background: linear-gradient(90deg, color-mix(in srgb, var(--ntd-accent) 70%, var(--ntd-soft)), color-mix(in srgb, var(--ntd-accent2, var(--ntd-accent)) 70%, var(--ntd-soft)))
         0 0 / calc(var(--ntd-goal, 0) * 100%) 100% no-repeat,
       hsl(var(--ntd-h) 30% 72% / .11);
     transition: background-size .6s ease;
   }
-  ${R} .nt-stats-root .nt-race-goal-metric[data-ntd-goaldone] .nt-stats-metric-value { color: hsl(150 34% 62%) !important; }
-  ${R} .nt-stats-root .nt-race-goal-metric::before { content: 'Goal'; }
-  ${R} .nt-stats-root .nt-stats-metric-total-races::before { content: 'Races'; }
-  ${R} .nt-stats-root .nt-stats-metric-team-races::before  { content: 'Team'; }
-  ${R} .nt-stats-root .nt-stats-metric-playtime::before    { content: 'Played'; }
-  ${R} .nt-stats-root .nt-stats-metric-rta::before         { content: 'Real time'; }
+  ${R} .nt-stats-root:where([data-ntd-stats]) .nt-race-goal-metric[data-ntd-goaldone] .nt-stats-metric-value { color: hsl(150 34% 62%) !important; }
+  ${R} .nt-stats-root:where([data-ntd-stats]) .nt-race-goal-metric::before { content: 'Goal'; }
+  ${R} .nt-stats-root:where([data-ntd-stats]) .nt-stats-metric-total-races::before { content: 'Races'; }
+  ${R} .nt-stats-root:where([data-ntd-stats]) .nt-stats-metric-team-races::before  { content: 'Team'; }
+  ${R} .nt-stats-root:where([data-ntd-stats]) .nt-stats-metric-playtime::before    { content: 'Played'; }
+  ${R} .nt-stats-root:where([data-ntd-stats]) .nt-stats-metric-rta::before         { content: 'Real time'; }
   /* Session and Goal under the race numbers, with the rule on top */
-  ${R} .nt-stats-root :is(.nt-stats-metric-session-races, .nt-race-goal-metric) { align-self: end; background-position: 0 0 !important; }
-  ${R} .nt-stats-root .nt-stats-metric-session-races { grid-area: r3 / c2s / r3 / c2m; margin-right: 10px !important; }
-  ${R} .nt-stats-root .nt-race-goal-metric          { grid-area: r3 / c2m / r3 / c2e; margin-left: 10px !important; }
+  ${R} .nt-stats-root:where([data-ntd-stats]) :is(.nt-stats-metric-session-races, .nt-race-goal-metric) { align-self: end; background-position: 0 0 !important; }
+  ${R} .nt-stats-root:where([data-ntd-stats]) .nt-stats-metric-session-races { grid-area: r3 / c2s / r3 / c2m; margin-right: 10px !important; }
+  ${R} .nt-stats-root:where([data-ntd-stats]) .nt-race-goal-metric          { grid-area: r3 / c2m / r3 / c2e; margin-left: 10px !important; }
 
   /* ---- column 3: Career and season ---- */
-  ${R} .nt-stats-root .nt-stats-metric-total-races { grid-area: r1 / c3s / r1 / c3m; margin-right: 10px !important; }
-  ${R} .nt-stats-root .nt-stats-metric-team-races  { grid-area: r1 / c3m / r1 / c3e; margin-left: 10px !important; }
-  ${R} .nt-stats-root .nt-stats-metric-playtime    { grid-area: r2 / c3s / r2 / c3m; margin-right: 10px !important; }
-  ${R} .nt-stats-root .nt-stats-metric-rta         { grid-area: r2 / c3m / r2 / c3e; margin-left: 10px !important; }
+  ${R} .nt-stats-root:where([data-ntd-stats]) .nt-stats-metric-total-races { grid-area: r1 / c3s / r1 / c3m; margin-right: 10px !important; }
+  ${R} .nt-stats-root:where([data-ntd-stats]) .nt-stats-metric-team-races  { grid-area: r1 / c3m / r1 / c3e; margin-left: 10px !important; }
+  ${R} .nt-stats-root:where([data-ntd-stats]) .nt-stats-metric-playtime    { grid-area: r2 / c3s / r2 / c3m; margin-right: 10px !important; }
+  ${R} .nt-stats-root:where([data-ntd-stats]) .nt-stats-metric-rta         { grid-area: r2 / c3m / r2 / c3e; margin-left: 10px !important; }
   /* season XP total: small, at the right end of the Career title */
-  ${R} .nt-stats-root .nt-stats-metric-season-xp {
+  ${R} .nt-stats-root:where([data-ntd-stats]) .nt-stats-metric-season-xp {
     grid-area: hd / c3m / hd / c3e; justify-self: end; display: flex !important; align-items: baseline; gap: 6px;
     font-size: calc(12.5px * var(--ntd-sf)); padding-bottom: 1px;
   }
-  ${R} .nt-stats-root .nt-stats-metric-season-xp::before { content: 'Season XP'; }
-  ${R} .nt-stats-root .nt-stats-season-progress {
+  ${R} .nt-stats-root:where([data-ntd-stats]) .nt-stats-metric-season-xp::before { content: 'Season XP'; }
+  ${R} .nt-stats-root:where([data-ntd-stats]) .nt-stats-season-progress {
     grid-area: r3 / c3s / r3 / c3e; min-width: 0; margin: 0 !important; padding: calc(6px * var(--ntd-sf)) 0 0 !important;
     border: 0 !important; border-radius: 0 !important; align-self: end !important;
   }
-  ${R} .nt-stats-root .season-progress-widget {
+  ${R} .nt-stats-root:where([data-ntd-stats]) .season-progress-widget {
     display: grid !important; grid-template-columns: minmax(0, 1fr) auto !important; column-gap: 14px !important;
     align-items: center !important; width: auto !important; max-width: none !important; color: var(--ntd-val) !important;
   }
-  ${R} .nt-stats-root .season-progress-widget--info {
+  ${R} .nt-stats-root:where([data-ntd-stats]) .season-progress-widget--info {
     min-width: 0 !important; display: grid !important; grid-template-columns: auto auto !important; justify-content: space-between !important;
     align-items: baseline !important; row-gap: 6px !important; column-gap: 10px !important; font-size: calc(13px * var(--ntd-sf)) !important;
   }
-  ${R} .nt-stats-root .season-progress-widget--info > * { position: static !important; margin: 0 !important; }
-  ${R} .nt-stats-root .season-progress-widget--title { display: none !important; }
-  ${R} .nt-stats-root .season-progress-widget--current-level { grid-area: 1 / 1 !important; white-space: nowrap !important; display: flex !important; gap: 6px; align-items: baseline; font-weight: 700; }
-  ${R} .nt-stats-root .season-progress-widget--current-xp { grid-area: 1 / 2 !important; white-space: nowrap !important; font-weight: 600; justify-self: end; }
-  ${R} .nt-stats-root .season-progress-widget--level-progress { grid-area: 2 / 1 / 3 / 3 !important; width: 100% !important; height: 6px !important; }
-  ${R} .nt-stats-root .season-progress-widget--current-level--prefix {
+  ${R} .nt-stats-root:where([data-ntd-stats]) .season-progress-widget--info > * { position: static !important; margin: 0 !important; }
+  ${R} .nt-stats-root:where([data-ntd-stats]) .season-progress-widget--title { display: none !important; }
+  ${R} .nt-stats-root:where([data-ntd-stats]) .season-progress-widget--current-level { grid-area: 1 / 1 !important; white-space: nowrap !important; display: flex !important; gap: 6px; align-items: baseline; font-weight: 700; }
+  ${R} .nt-stats-root:where([data-ntd-stats]) .season-progress-widget--current-xp { grid-area: 1 / 2 !important; white-space: nowrap !important; font-weight: 600; justify-self: end; }
+  ${R} .nt-stats-root:where([data-ntd-stats]) .season-progress-widget--level-progress { grid-area: 2 / 1 / 3 / 3 !important; width: 100% !important; height: 6px !important; }
+  ${R} .nt-stats-root:where([data-ntd-stats]) .season-progress-widget--current-level--prefix {
     color: var(--ntd-lab) !important; font-weight: 700; font-size: calc(10.5px * var(--ntd-sf)); text-transform: uppercase; letter-spacing: .08em;
   }
-  ${R} .nt-stats-root .season-progress-widget--current-level--number { color: color-mix(in srgb, var(--ntd-accent2) 50%, var(--ntd-soft)) !important; }
-  ${R} .nt-stats-root .season-progress-widget--next-reward { flex: none; zoom: .42; }
-  ${R} .nt-stats-root :is(.season-reward-mini-preview, .season-reward-mini-preview--frame) { border-radius: 14px !important; }
+  ${R} .nt-stats-root:where([data-ntd-stats]) .season-progress-widget--current-level--number { color: color-mix(in srgb, var(--ntd-accent2) 50%, var(--ntd-soft)) !important; }
+  ${R} .nt-stats-root:where([data-ntd-stats]) .season-progress-widget--next-reward { flex: none; zoom: .42; }
+  ${R} .nt-stats-root:where([data-ntd-stats]) :is(.season-reward-mini-preview, .season-reward-mini-preview--frame) { border-radius: 14px !important; }
 
   /* progress bars: slim and rounded, in your color gradient, no glow */
-  ${R} .nt-stats-root :is(.daily-challenge-progress--progress-bar-container, .daily-challenge-progress--progress, .season-progress-widget--level-progress) {
+  ${R} .nt-stats-root:where([data-ntd-stats]) :is(.daily-challenge-progress--progress-bar-container, .daily-challenge-progress--progress, .season-progress-widget--level-progress) {
     background: hsl(var(--ntd-h) 30% 72% / .11) !important; background-image: none !important;
     border-radius: 999px !important; box-shadow: none !important; overflow: hidden !important; border: 0 !important;
   }
-  ${R} .nt-stats-root :is(.daily-challenge-progress--progress-bar, .season-progress-widget--level-progress-bar) {
+  ${R} .nt-stats-root:where([data-ntd-stats]) :is(.daily-challenge-progress--progress-bar, .season-progress-widget--level-progress-bar) {
     background: linear-gradient(90deg, color-mix(in srgb, var(--ntd-accent) 70%, var(--ntd-soft)), color-mix(in srgb, var(--ntd-accent2) 70%, var(--ntd-soft))) !important;
     background-size: 100% 100% !important; background-position: 0 0 !important; background-repeat: no-repeat !important;
     border-radius: 999px !important; box-shadow: none !important;
   }
 
   /* ---- the note, cash and Mystery Box: one quiet line under the columns ---- */
-  ${R} .nt-stats-root[data-ntcfg-stats-panel] .nt-stats-toolbar {
+  ${R} .nt-stats-root[data-ntd-stats] .nt-stats-toolbar {
     grid-column: c1s / c3e; grid-row: tb; display: flex !important; justify-content: space-between !important; align-items: center !important;
     gap: 10px; padding: 0 !important; margin: 6px 0 0 !important; min-height: 0 !important; color: var(--ntd-lab) !important;
   }
-  ${R} .nt-stats-root[data-ntcfg-stats-panel] .nt-stats-toolbar > span:first-child { font-size: calc(11px * var(--ntd-sf)) !important; color: var(--ntd-lab) !important; }
-  ${R} .nt-stats-root .nt-stats-toolbar-status { display: flex !important; gap: 6px; }
-  ${R} .nt-stats-root .nt-stats-toolbar-status-item, ${R} .nt-stats-root .nt-stats-toolbar-status-item-alt {
+  ${R} .nt-stats-root[data-ntd-stats] .nt-stats-toolbar > span:first-child { font-size: calc(11px * var(--ntd-sf)) !important; color: var(--ntd-lab) !important; }
+  ${R} .nt-stats-root:where([data-ntd-stats]) .nt-stats-toolbar-status { display: flex !important; gap: 6px; }
+  ${R} .nt-stats-root:where([data-ntd-stats]) .nt-stats-toolbar-status-item, ${R} .nt-stats-root:where([data-ntd-stats]) .nt-stats-toolbar-status-item-alt {
     background: var(--ntd-glass) !important; border: 0 !important; border-radius: 999px !important; margin: 0 !important;
     padding: 2px 11px !important; font-size: calc(11.5px * var(--ntd-sf)) !important; color: var(--ntd-val) !important;
   }
 
   /* narrow race (small windows): the race numbers get a little smaller so nothing ever touches */
   @container (max-width: 1150px) {
-    ${R} .nt-stats-root .nt-stats-metric-row :is(.nt-stats-metric-last-speed, .nt-stats-metric-avg-speed) .nt-stats-metric-value { font-size: calc(22px * var(--ntd-sf)) !important; }
-    ${R} .nt-stats-root :is(.nt-stats-metric-last-speed, .nt-stats-metric-avg-speed) .nt-stats-metric-suffix { display: none !important; }
-    ${R} .nt-stats-root .nt-stats-metric-row:has(.nt-stats-metric-avg-speed) .nt-stats-metric:not(.nt-stats-metric-last-speed, .nt-stats-metric-avg-speed) .nt-stats-metric-value { font-size: calc(13px * var(--ntd-sf)) !important; }
-    ${R} .nt-stats-root :is(.nt-stats-metric-last-accuracy, .nt-stats-metric-last-time, .nt-stats-metric-avg-accuracy) { margin-right: 9px !important; }
-    ${R} .nt-stats-root :is(.nt-stats-metric-total-races, .nt-stats-metric-team-races, .nt-stats-metric-playtime, .nt-stats-metric-rta) .nt-stats-metric-value { font-size: calc(13px * var(--ntd-sf)) !important; }
+    ${R} .nt-stats-root:where([data-ntd-stats]) .nt-stats-metric-row :is(.nt-stats-metric-last-speed, .nt-stats-metric-avg-speed) .nt-stats-metric-value { font-size: calc(22px * var(--ntd-sf)) !important; }
+    ${R} .nt-stats-root:where([data-ntd-stats]) :is(.nt-stats-metric-last-speed, .nt-stats-metric-avg-speed) .nt-stats-metric-suffix { display: none !important; }
+    ${R} .nt-stats-root:where([data-ntd-stats]) .nt-stats-metric-row:has(.nt-stats-metric-avg-speed) .nt-stats-metric:not(.nt-stats-metric-last-speed, .nt-stats-metric-avg-speed) .nt-stats-metric-value { font-size: calc(13px * var(--ntd-sf)) !important; }
+    ${R} .nt-stats-root:where([data-ntd-stats]) :is(.nt-stats-metric-last-accuracy, .nt-stats-metric-last-time, .nt-stats-metric-avg-accuracy) { margin-right: 9px !important; }
+    ${R} .nt-stats-root:where([data-ntd-stats]) :is(.nt-stats-metric-total-races, .nt-stats-metric-team-races, .nt-stats-metric-playtime, .nt-stats-metric-rta) .nt-stats-metric-value { font-size: calc(13px * var(--ntd-sf)) !important; }
   }
 
   /* ---- all daily challenges done: their column steps aside ---- */
@@ -1053,40 +1053,40 @@
   /* v17.2: leaving the race page: the track fades out instead of flashing white */
   ${R} .racev3-track > canvas { transition: opacity .18s ease; }
   ${R}[data-ntd-leaving] .racev3-track > canvas { opacity: 0 !important; }
-  ${R}[data-ntd-dclive][data-ntd-dcdone] .nt-stats-root[data-ntcfg-stats-panel] { animation: ntd-soft-in .4s ease both; }
-  ${R}[data-ntd-dcdone] .nt-stats-root[data-ntcfg-stats-panel] .nt-stats-left-section,
-  ${R}[data-ntd-dcdone] .nt-stats-root[data-ntcfg-stats-panel]::before { display: none !important; }
-  ${R}[data-ntd-dcdone] .nt-stats-root[data-ntcfg-stats-panel] .nt-stats-toolbar { grid-column: c2s / c3e; }
+  ${R}[data-ntd-dclive][data-ntd-dcdone] .nt-stats-root[data-ntd-stats] { animation: ntd-soft-in .4s ease both; }
+  ${R}[data-ntd-dcdone] .nt-stats-root[data-ntd-stats] .nt-stats-left-section,
+  ${R}[data-ntd-dcdone] .nt-stats-root[data-ntd-stats]::before { display: none !important; }
+  ${R}[data-ntd-dcdone] .nt-stats-root[data-ntd-stats] .nt-stats-toolbar { grid-column: c2s / c3e; }
   /* small windows: the two columns keep their width, centered */
-  ${R}[data-ntd-dcdone][data-ntd-snarrow] .nt-stats-root[data-ntcfg-stats-panel] {
+  ${R}[data-ntd-dcdone][data-ntd-snarrow] .nt-stats-root[data-ntd-stats] {
     grid-template-columns: [c2s] calc(var(--ntd-cw3) / 2) [c2m] calc(var(--ntd-cw3) / 2) [c2e]
       var(--ntd-g) [c3s] calc(var(--ntd-cw3) * .56) [c3m] calc(var(--ntd-cw3) * .44) [c3x c3e] !important;
   }
   /* wider windows: one long, short row. Your racing: last race and average | session and goal.
      Career: races and team | played and real time | season. Each group sized to fit, the whole row centered. */
-  ${R}[data-ntd-dcdone]:not([data-ntd-snarrow]) .nt-stats-root[data-ntcfg-stats-panel] {
+  ${R}[data-ntd-dcdone]:not([data-ntd-snarrow]) .nt-stats-root[data-ntd-stats] {
     --ntd-sg: calc(34px * var(--ntd-sf));
     grid-template-columns: [c2s] auto [c2m] auto [c2e] var(--ntd-g) [c3s] auto [c3m] auto [c3x] minmax(calc(210px * var(--ntd-sf)), auto) [c3e] !important;
     grid-template-rows: [hd] var(--ntd-hd) [sp] calc(5px * var(--ntd-sf)) [r1] auto [r2] auto [r3] 0 [cb] 6px [tb] auto !important;
   }
-  ${R}[data-ntd-dcdone]:not([data-ntd-snarrow]) .nt-stats-root .nt-stats-metric-row:has(.nt-stats-metric-avg-speed) { grid-area: hd / c2s / r3 / c2m; }
-  ${R}[data-ntd-dcdone]:not([data-ntd-snarrow]) .nt-stats-root :is(.nt-stats-metric-session-races, .nt-race-goal-metric) {
+  ${R}[data-ntd-dcdone]:not([data-ntd-snarrow]) .nt-stats-root:where([data-ntd-stats]) .nt-stats-metric-row:has(.nt-stats-metric-avg-speed) { grid-area: hd / c2s / r3 / c2m; }
+  ${R}[data-ntd-dcdone]:not([data-ntd-snarrow]) .nt-stats-root:where([data-ntd-stats]) :is(.nt-stats-metric-session-races, .nt-race-goal-metric) {
     margin: 0 0 0 var(--ntd-sg) !important; min-width: calc(135px * var(--ntd-sf)); align-self: center; background-position: 0 100% !important;
   }
-  ${R}[data-ntd-dcdone]:not([data-ntd-snarrow]) .nt-stats-root .nt-stats-metric-session-races { grid-area: r1 / c2m / r1 / c2e; }
-  ${R}[data-ntd-dcdone]:not([data-ntd-snarrow]) .nt-stats-root .nt-race-goal-metric          { grid-area: r2 / c2m / r2 / c2e; }
-  ${R}[data-ntd-dcdone]:not([data-ntd-snarrow]) .nt-stats-root :is(.nt-stats-metric-total-races, .nt-stats-metric-team-races) {
+  ${R}[data-ntd-dcdone]:not([data-ntd-snarrow]) .nt-stats-root:where([data-ntd-stats]) .nt-stats-metric-session-races { grid-area: r1 / c2m / r1 / c2e; }
+  ${R}[data-ntd-dcdone]:not([data-ntd-snarrow]) .nt-stats-root:where([data-ntd-stats]) .nt-race-goal-metric          { grid-area: r2 / c2m / r2 / c2e; }
+  ${R}[data-ntd-dcdone]:not([data-ntd-snarrow]) .nt-stats-root:where([data-ntd-stats]) :is(.nt-stats-metric-total-races, .nt-stats-metric-team-races) {
     margin: 0 calc(var(--ntd-sg) / 2) 0 0 !important; min-width: calc(135px * var(--ntd-sf));
   }
-  ${R}[data-ntd-dcdone]:not([data-ntd-snarrow]) .nt-stats-root :is(.nt-stats-metric-playtime, .nt-stats-metric-rta) {
+  ${R}[data-ntd-dcdone]:not([data-ntd-snarrow]) .nt-stats-root:where([data-ntd-stats]) :is(.nt-stats-metric-playtime, .nt-stats-metric-rta) {
     margin: 0 calc(var(--ntd-sg) / 2) !important; min-width: calc(150px * var(--ntd-sf));
   }
-  ${R}[data-ntd-dcdone]:not([data-ntd-snarrow]) .nt-stats-root .nt-stats-metric-total-races { grid-area: r1 / c3s / r1 / c3m; }
-  ${R}[data-ntd-dcdone]:not([data-ntd-snarrow]) .nt-stats-root .nt-stats-metric-team-races  { grid-area: r2 / c3s / r2 / c3m; }
-  ${R}[data-ntd-dcdone]:not([data-ntd-snarrow]) .nt-stats-root .nt-stats-metric-playtime    { grid-area: r1 / c3m / r1 / c3x; }
-  ${R}[data-ntd-dcdone]:not([data-ntd-snarrow]) .nt-stats-root .nt-stats-metric-rta         { grid-area: r2 / c3m / r2 / c3x; }
-  ${R}[data-ntd-dcdone]:not([data-ntd-snarrow]) .nt-stats-root .nt-stats-metric-season-xp   { grid-area: hd / c3x / hd / c3e; }
-  ${R}[data-ntd-dcdone]:not([data-ntd-snarrow]) .nt-stats-root .nt-stats-season-progress {
+  ${R}[data-ntd-dcdone]:not([data-ntd-snarrow]) .nt-stats-root:where([data-ntd-stats]) .nt-stats-metric-total-races { grid-area: r1 / c3s / r1 / c3m; }
+  ${R}[data-ntd-dcdone]:not([data-ntd-snarrow]) .nt-stats-root:where([data-ntd-stats]) .nt-stats-metric-team-races  { grid-area: r2 / c3s / r2 / c3m; }
+  ${R}[data-ntd-dcdone]:not([data-ntd-snarrow]) .nt-stats-root:where([data-ntd-stats]) .nt-stats-metric-playtime    { grid-area: r1 / c3m / r1 / c3x; }
+  ${R}[data-ntd-dcdone]:not([data-ntd-snarrow]) .nt-stats-root:where([data-ntd-stats]) .nt-stats-metric-rta         { grid-area: r2 / c3m / r2 / c3x; }
+  ${R}[data-ntd-dcdone]:not([data-ntd-snarrow]) .nt-stats-root:where([data-ntd-stats]) .nt-stats-metric-season-xp   { grid-area: hd / c3x / hd / c3e; }
+  ${R}[data-ntd-dcdone]:not([data-ntd-snarrow]) .nt-stats-root:where([data-ntd-stats]) .nt-stats-season-progress {
     grid-area: r1 / c3x / r3 / c3e; align-self: center !important; padding: 0 0 0 calc(var(--ntd-sg) / 2) !important;
   }
 
@@ -1670,6 +1670,7 @@
         else if (!t.closest('[class*="dash"]')) singles.add(t);
       }
     }
+    if (muts.some((m) => m.type === 'childList' && m.addedNodes.length)) statsTag();   // tag the stats as soon as they appear (no flash)
     drainFresh(260);
     let k = 0;
     for (const t of singles) {
@@ -2190,6 +2191,7 @@
   // for the Configure and Theme buttons) and, in 'fit', no taller than the screen.
   let zoomNow = 1;
   function sizeTick() {
+    statsTag();          // the stats are measured below: they must already have their column layout
     const de = document.documentElement;
     const main = document.querySelector('main.structure-content');
     const rc = document.querySelector('#raceContainer');
@@ -2303,9 +2305,25 @@
     const de = document.documentElement;
     let w;
     if (de.hasAttribute('data-ntd-size')) w = Math.max(1000, 1024 * zoomNow);
-    else { const sr = document.querySelector('.nt-stats-root[data-ntcfg-stats-panel]'); if (!sr) return; w = sr.getBoundingClientRect().width; }
+    else { const sr = document.querySelector('.nt-stats-root[data-ntd-stats]'); if (!sr) return; w = sr.getBoundingClientRect().width; }
     const narrow = w < 1150;
     if (narrow !== de.hasAttribute('data-ntd-snarrow')) { if (narrow) de.setAttribute('data-ntd-snarrow', ''); else de.removeAttribute('data-ntd-snarrow'); }
+  }
+  // v1.0.3: some Mod Suite versions don't mark their stats panel with data-ntcfg-stats-panel. Nightshift marks it
+  // itself (data-ntd-stats), and only when every part the column layout places is there and recognized; a panel it
+  // doesn't recognize keeps Mod Suite's own layout instead of a half-applied one.
+  function statsTag() {
+    const STATS_PARTS = ['.nt-stats-left-section', '.nt-stats-right-section', '.nt-stats-info',
+      '.nt-stats-metric-last-speed', '.nt-stats-metric-avg-speed'];
+    const STATS_KNOWN = ['nt-stats-metric-last-speed', 'nt-stats-metric-avg-speed', 'nt-stats-metric-last-accuracy',
+      'nt-stats-metric-last-time', 'nt-stats-metric-last-place', 'nt-stats-metric-avg-accuracy', 'nt-stats-metric-avg-time',
+      'nt-stats-metric-session-races', 'nt-race-goal-metric', 'nt-stats-metric-total-races', 'nt-stats-metric-team-races',
+      'nt-stats-metric-playtime', 'nt-stats-metric-rta', 'nt-stats-metric-season-xp'];
+    for (const st of document.querySelectorAll('.nt-stats-root')) {
+      const ok = STATS_PARTS.every((s) => st.querySelector(s)) &&
+        [...st.querySelectorAll('.nt-stats-metric:not([hidden])')].every((m) => STATS_KNOWN.some((c) => m.classList.contains(c)));
+      if (ok !== st.hasAttribute('data-ntd-stats')) { if (ok) st.setAttribute('data-ntd-stats', ''); else st.removeAttribute('data-ntd-stats'); }
+    }
   }
   function saveLayout() {
     if (!document.querySelector('.nt-stats-root .nt-stats-metric')) return;    // only a fully built page counts
@@ -2621,7 +2639,7 @@
     });
 
     ensureSvg();
-    setInterval(() => { paintGradient(false); nitroTick(); artTick(); keepUi(); rotationTick(); extrasTick(); placePanel(); }, 450);
+    setInterval(() => { paintGradient(false); nitroTick(); artTick(); keepUi(); rotationTick(); extrasTick(); placePanel(); statsTag(); }, 450);
     // a window resize applies at once, then once more as the stats settle into their new layout
     window.addEventListener('resize', () => { sizeForceUntil = Date.now() + 900; sizeTick(); setTimeout(sizeTick, 150); setTimeout(sizeTick, 500); });
     requestAnimationFrame(fadeFrame);
