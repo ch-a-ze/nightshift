@@ -5,6 +5,8 @@ screen, and nothing else.
 
 > **Fan-made.** Nightshift isn't made by, affiliated with, or endorsed by Nitro Type or Teaching.com.
 
+![A race in the Nebula color, with the Nightshift menu open](screenshots/race-and-menu.jpg)
+
 ## What you get
 
 - **18 gradient colors.** Pick one, or let Nightshift switch colors on its own every 5, 10 or 30 minutes. You can
@@ -29,7 +31,16 @@ screen, and nothing else.
 
 Updates install themselves: Tampermonkey checks for a new version about once a day.
 
-Found a problem? **[Join the Nightshift Discord](https://discord.gg/DATsHqbvjM)** and post it in #bug-reports. New versions are announced in #announcements. The server is just for bug reports and announcements, not general chat.
+Found a problem? **[Join the Nightshift Discord](https://discord.gg/DATsHqbvjM)** and post it in #bug-reports, with a screenshot if you can. New versions are announced in #announcements. The server is just for bug reports and announcements, not general chat. Have an idea for the theme? Send the creator a DM on Discord.
+
+## Screenshots
+
+| | |
+|---|---|
+| ![A race in the Aurora color, with Mod Suite's stats laid out underneath](screenshots/race-and-stats.jpg) | ![The Nightshift menu](screenshots/menu.jpg) |
+| **Aurora**, with Mod Suite's stats in three columns under the race | The menu: colors, Auto-change, and race settings |
+
+![Mod Suite's stats in three columns](screenshots/stats-panel.jpg)
 
 ## Using it
 
