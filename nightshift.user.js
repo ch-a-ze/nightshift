@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Nightshift — dark theme for Nitro Type
 // @namespace    nightshift-nitrotype
-// @version      1.0.3
+// @version      1.0.4
 // @description  A soft dark theme for Nitro Type: 18 gradient colors that can change on their own, a Winter Night track with snowfall, a race that fills your screen, and a clean stats layout for Mod Suite. Fan-made; not affiliated with Nitro Type.
 // @author       speedyspeedster724
 // @license      Copyright speedyspeedster724
@@ -47,23 +47,36 @@
   // v17.3: the theme can be switched off entirely (the switch at the bottom of the menu, or Alt + D)
   const KEY_ON = 'nt-dark-on';
   let themeOn = lsGet(KEY_ON, '1') !== '0';
+  // 1.0.4: Nightshift needs a browser from 2023 or newer (Chrome or Edge 111, Firefox 121, Safari 16.4). On an older
+  // one the race keeps Nitro Type's own look (instead of a half-styled page) and the menu says to update the browser.
+  const SUPPORTED = (() => { try { return CSS.supports('color', 'color-mix(in srgb, red 50%, blue)') && CSS.supports('selector(:has(a))'); } catch (e) { return false; } })();
+  // Race size scales the race with CSS zoom; a browser without it (Firefox before 126) keeps Nitro Type's own size.
+  const CAN_ZOOM = (() => { try { return CSS.supports('zoom', '1'); } catch (e) { return false; } })();
   const SIZES = ['normal', 'fit', 'wide'];
-  const sizeGuess = (mode, w, h) => {
+  // 1.0.4: stats = whether Mod Suite's stats sat under the race last time. They need room under the race; without
+  // them the race can use the whole height. 'wide' is never wider than the window.
+  const sizeGuess = (mode, w, h, stats) => {
     if (mode === 'normal') return 1;
-    if (mode === 'wide') return Math.max(1, Math.min(1.8, (w - 2 * Math.max(110, w * 0.06)) / 1024));
-    const z = Math.min((w - 2 * Math.max(36, w * 0.025)) / 1024, (h - 320) / 620);
-    return Math.max(0.75, Math.min(1.8, z));
+    const zw = (w - 2 * Math.max(36, w * 0.025)) / 1024;
+    if (mode === 'wide') return Math.max(0.66, Math.min(1.8, zw));
+    const z = Math.min(zw, stats === false ? (h - 58) / 672 : (h - 320) / 620);
+    return Math.max(0.66, Math.min(1.8, z));
   };
   // The game draws its track at the screen's pixel density when the race loads. When the race is shown bigger,
   // the game is told to draw it at a matching higher density, so the bigger track stays sharp instead of stretched.
   try {
     const realDpr = window.devicePixelRatio || 1;
-    let k = Math.min(1.6, sizeGuess(SIZES.includes(lsGet(KEY_SIZE, 'fit')) ? lsGet(KEY_SIZE, 'fit') : 'fit', window.innerWidth, window.innerHeight));
-    try {   // v17.1: the exact size from the last race in this same window wins over the guess
-      const lay = JSON.parse(lsGet('nt-dark-layout', 'null'));
-      if (lay && lay.w === window.innerWidth && lay.h === window.innerHeight && lay.m === lsGet(KEY_SIZE, 'fit')) k = Math.min(1.6, lay.z);
-    } catch (e) {}
-    if (themeOn && k > 1.05) Object.defineProperty(window, 'devicePixelRatio', { configurable: true, get: () => realDpr * k });
+    const mode = SIZES.includes(lsGet(KEY_SIZE, 'fit')) ? lsGet(KEY_SIZE, 'fit') : 'fit';
+    let lay = null; try { lay = JSON.parse(lsGet('nt-dark-layout', 'null')); } catch (e) {}
+    if (!lay || typeof lay !== 'object') lay = null;
+    let k = Math.min(1.6, sizeGuess(mode, window.innerWidth, window.innerHeight, lay ? lay.s : undefined));
+    // v17.1: the exact size from the last race in this same window wins over the guess
+    if (lay && lay.w === window.innerWidth && lay.h === window.innerHeight && lay.m === mode && lay.z > 0) k = Math.min(1.6, lay.z);
+    // 1.0.4: with Nitro Type's own Widescreen on, the race is not scaled, so the track needs no extra sharpness;
+    // and the track is never drawn more than 4096 pixels wide (some graphics chips can't go past that)
+    if (lay && lay.fs) k = 1;
+    k = Math.min(k, 4 / realDpr);
+    if (SUPPORTED && CAN_ZOOM && themeOn && k > 1.05) Object.defineProperty(window, 'devicePixelRatio', { configurable: true, get: () => realDpr * k });
   } catch (e) {}
   let trackMode = lsGet(KEY_TRACK, 'winter') === 'original' ? 'original' : 'winter';
   let snowfallOn = lsGet(KEY_SNOWFALL, '1') !== '0';
@@ -96,7 +109,8 @@
     if (!M) return;
     const snow = trackSaved['tracks/snow/default'];
     const snowFx = snow && snow.comp && snow.comp.effect;
-    const winter = themeOn && trackMode === 'winter';   // off: the game's own tracks, untouched
+    const on = SUPPORTED && themeOn;
+    const winter = on && trackMode === 'winter';   // off: the game's own tracks, untouched
     const sheet = winter ? winterFrames() : null;
     for (const path of Object.keys(trackSaved)) {
       const o = trackSaved[path];
@@ -109,7 +123,7 @@
         if (snowfallOn && snowFx) comp.effect = snowFx; else delete comp.effect;
       } else {
         M.spritesheets[path] = o.sheet;
-        if (themeOn && snowfallOn && snowFx) comp.effect = snowFx;
+        if (on && snowfallOn && snowFx) comp.effect = snowFx;
       }
       M.tracks[o.id][o.v] = comp;
     }
@@ -228,7 +242,11 @@
     // lane lines: long, soft-edged dashes (clean at any size)
     g.filter = 'blur(.8px)';
     g.fillStyle = 'rgba(214,226,246,.4)';
-    for (const y of LANE_LINES) for (const x0 of [34, 242]) { g.beginPath(); g.roundRect(ox + x0, oy + y - 5, 140, 10, 5); g.fill(); }
+    for (const y of LANE_LINES) for (const x0 of [34, 242]) {
+      g.beginPath();
+      if (g.roundRect) g.roundRect(ox + x0, oy + y - 5, 140, 10, 5); else g.rect(ox + x0, oy + y - 5, 140, 10);   // 1.0.4: older browsers
+      g.fill();
+    }
     g.filter = 'none';
     // edge lines
     g.fillStyle = 'rgba(214,226,246,.42)';
@@ -821,8 +839,9 @@
     font-size: calc(13.5px * var(--ntd-sf)); line-height: 1.25; border: 0 !important; border-radius: 0 !important;
     text-align: left !important;
   }
-  /* on small windows the race can be narrower than the stats need: the stats keep 1000px, centered */
-  ${R}[data-ntd-size] .nt-stats-root[data-ntd-stats] { width: auto !important; max-width: none !important; margin-inline: min(0px, calc((100% - 1000px) / 2)) !important; }
+  /* on small windows the race can be narrower than the stats need: the stats keep 1000px, centered.
+     1.0.4: a window narrower than that shrinks the stats evenly to fit (--ntd-szoom, set by the script), so nothing is cut off */
+  ${R}[data-ntd-size] .nt-stats-root[data-ntd-stats] { width: auto !important; max-width: none !important; margin-inline: min(0px, calc((100% - 1000px) / 2)) !important; zoom: var(--ntd-szoom, 1); }
   ${R} .nt-stats-root[data-ntd-stats] :is(.nt-stats-body, .nt-stats-right-section, .nt-stats-info),
   ${R} .nt-stats-root[data-ntd-stats] .nt-stats-metric-row:not(:has(.nt-stats-metric-avg-speed)) { display: contents !important; }
 
@@ -1140,7 +1159,7 @@
 
   /* 1.0.1: the menu. One fixed size on every race size and window size: every row is labeled, nothing is cramped,
      and it only scrolls if the window is shorter than the menu itself. */
-  #ntd-panel { width: 340px; padding: 10px; border-radius: 18px; max-height: calc(100vh - 64px); overflow-y: auto; scrollbar-width: thin;
+  #ntd-panel { width: 340px; max-width: calc(100vw - 20px); padding: 10px; border-radius: 18px; max-height: calc(100vh - 64px); overflow-y: auto; scrollbar-width: thin;
     background: hsl(var(--ntd-h, 230) 30% 7% / .95); border: 1px solid hsl(var(--ntd-h, 230) 40% 80% / .1);
     backdrop-filter: blur(20px) saturate(1.3);
     box-shadow: 0 26px 64px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,255,255,.05);
@@ -2067,21 +2086,31 @@
   function saveSite(o) { const t = JSON.stringify(o); try { if (localStorage.getItem(KEY_SITE) !== t) localStorage.setItem(KEY_SITE, t); } catch (e) {} }
   function restoreSite() {
     const de = document.documentElement;
-    if (!themeOn || de.hasAttribute('data-ntd-site')) return;
+    if (!themeOn || !SUPPORTED || de.hasAttribute('data-ntd-site')) return;
     let o = null; try { o = JSON.parse(localStorage.getItem(KEY_SITE) || 'null'); } catch (e) {}
-    if (!o) return;
+    if (!o || typeof o !== 'object') return;
     if (o.base) { de.setAttribute('data-ntd-site', 'base'); return; }
     const set = (k, v) => de.style.setProperty(k, v);
     set('--ntd-sbg', o.bg); set('--ntd-spos', o.pos); set('--ntd-ssz', o.sz); set('--ntd-srep', o.rep); set('--ntd-satt', o.att); set('--ntd-sh', o.sh);
     de.setAttribute('data-ntd-site', 'img');
   }
-  function siteTick() {
+  let siteCheap = '', siteReadAt = 0;
+  function siteTick(force) {
     const de = document.documentElement, b = document.body;
     if (!b) return;
-    if (!themeOn) {
+    if (!themeOn || !SUPPORTED) {
       if (de.hasAttribute('data-ntd-site')) { de.removeAttribute('data-ntd-site'); siteKey = null; }
       return;
     }
+    // 1.0.4: reading the page's own background means switching ours off for a moment, which restyles the whole page
+    // (a small stutter on slower computers). So it is only read again when something that could change it has
+    // changed: the page, the classes or attributes Nitro Type and Mod Suite set, the style sheets (and every 20 s anyway).
+    // In the first seconds of a page, while it is still loading, it is checked as often as before.
+    let cheap = location.pathname + '|' + b.className + '|' + (b.getAttribute('style') || '') + '|' + document.styleSheets.length + '|' + de.className.replace(CLS, '');
+    for (const a of de.attributes) if (!/^(data-ntd|style$|class$)/.test(a.name)) cheap += '|' + a.name + '=' + a.value;
+    const now = Date.now();
+    if (force !== true && cheap === siteCheap && performance.now() > 8000 && now - siteReadAt < 20000) return;
+    siteCheap = cheap; siteReadAt = now;
     const had = de.getAttribute('data-ntd-site');
     if (had) de.removeAttribute('data-ntd-site');
     const cs = getComputedStyle(b);
@@ -2164,8 +2193,11 @@
     let ox = scrollX, oy = scrollY;
     if (getComputedStyle(body).position !== 'static') { const bb = body.getBoundingClientRect(); ox = -bb.left; oy = -bb.top; }
     const fx = Math.round(24 + +blend * 36), fe = Math.round(4 + +blend * 4);
-    // the soft-focus strip starts a little inside the box (under the feathered edge) and fades out past it
-    const x = Math.round(r.left + ox) - fx, y = Math.round(r.top + oy) - fx, w = Math.round(r.width) + 2 * fx, h = Math.round(r.height) + 2 * fx;
+    // the soft-focus strip starts a little inside the box (under the feathered edge) and fades out past it.
+    // 1.0.4: it stops at the window's sides (on a narrow window it used to stick out and add a sideways scrollbar)
+    const vx0 = Math.max(0, r.left - fx), vx1 = Math.min(document.documentElement.clientWidth, r.right + fx);
+    const y0 = Math.round(r.top + oy) - fx, y = Math.max(0, y0);
+    const x = Math.round(vx0 + ox), w = Math.max(0, Math.round(vx1 - vx0)), h = Math.round(r.height) + 2 * fx - (y - y0);
     const key = [x, y, w, h, fe].join();
     if (key === fadeKey) return;
     fadeKey = key;
@@ -2195,8 +2227,10 @@
     const de = document.documentElement;
     const main = document.querySelector('main.structure-content');
     const rc = document.querySelector('#raceContainer');
-    if (!active || sizeMode === 'normal' || !main || !rc || document.body.classList.contains('fullscreen')) {   // Widescreen on: it sizes itself
+    const wideScreen = !!rc && document.body.classList.contains('fullscreen');   // Nitro Type's own Widescreen: it sizes itself
+    if (!active || sizeMode === 'normal' || !CAN_ZOOM || !main || !rc || wideScreen) {
       if (de.hasAttribute('data-ntd-size')) { de.removeAttribute('data-ntd-size'); de.style.removeProperty('--ntd-zoom'); zoomNow = 1; }
+      if (active && wideScreen) noteWidescreen();
       return;
     }
     const W = de.clientWidth, H = window.innerHeight;
@@ -2218,7 +2252,17 @@
     if (st && st.offsetParent) { const sr = st.getBoundingClientRect(); if (sr.left < 140 || sr.right > W - 140) corner = 44; }
     const zw = (W - 2 * Math.max(36, W * 0.025)) / 1024;
     const zh = (H - raceTop - under - 6 - corner) / 620;
-    let z = sizeMode === 'wide' ? Math.max(1, Math.min(1.8, zw)) : Math.max(0.66, Math.min(1.8, zw, zh));
+    // 1.0.4: 'wide' fills the width but is never wider than the window (it used to stay at full size on small windows)
+    let z = sizeMode === 'wide' ? Math.max(0.66, Math.min(1.8, zw)) : Math.max(0.66, Math.min(1.8, zw, zh));
+    // 1.0.4: with nothing under the race (no Mod Suite stats), the dashboard reaches the bottom corners, where the Theme
+    // button (and Mod Suite's Configure) sit. The race then stays clear of them: a little narrower or a little shorter.
+    if (sizeMode !== 'wide' && under < 8 && !corner) {
+      let room = 0, btop = H;
+      const cfg = document.querySelector('.ntcfg-open-btn');
+      if (btn) { const b = btn.getBoundingClientRect(); if (b.width) { room = Math.max(room, W - b.left + 12); btop = Math.min(btop, b.top); } }
+      if (cfg) { const b = cfg.getBoundingClientRect(); if (b.width) { room = Math.max(room, b.right + 12); btop = Math.min(btop, b.top); } }
+      if (room && (W - 1024 * z) / 2 < room) z = Math.max(0.66, Math.min(z, Math.max((btop - 8 - raceTop) / 620, (W - 2 * room) / 1024)));
+    }
     z = Math.floor(z * 200) / 200;
     // v17.2: the race only changes size for a size that has held steady for a moment, with the track itself on
     // screen. While the page is loading (the loading screen, the stats filling in, "Loading goal...") the race
@@ -2227,10 +2271,13 @@
     const statsIn = !!document.querySelector('.nt-stats-root .nt-stats-metric');
     const forced = now < sizeForceUntil || !de.hasAttribute('data-ntd-size');
     const same = Math.abs(z - zoomNow) < 0.004 || (!forced && z > zoomNow && z < zoomNow + 0.015);   // grow only for a real gain
-    if (same) { sizeCand = null; if (statsIn && raceReady()) saveLayout(); return; }
+    // 1.0.4: the size is remembered with or without Mod Suite's stats (once the page has settled), so the next race
+    // opens at the right size instead of growing a few seconds in
+    const settled = raceReady() && (statsIn || now > sizeHoldUntil);
+    if (same) { sizeCand = null; if (settled) saveLayout(statsIn); return; }
     if (!forced) {
       if (!raceReady()) { sizeCand = null; return; }
-      if (!statsIn && now < sizeHoldUntil - 5000) { sizeCand = null; return; }   // give Mod Suite's stats a few seconds to arrive
+      if (!statsIn && layStats && now < sizeHoldUntil - 5000) { sizeCand = null; return; }   // give Mod Suite's stats a few seconds to arrive
       if (!sizeCand || Math.abs(sizeCand.z - z) > 0.006) { sizeCand = { z, t: now }; return; }
       if (now - sizeCand.t < 1500) return;
     }
@@ -2239,7 +2286,7 @@
     de.setAttribute('data-ntd-size', sizeMode);
     de.style.setProperty('--ntd-zoom', String(zoomNow));
     narrowTick();
-    if (statsIn && raceReady()) saveLayout();
+    if (settled) saveLayout(statsIn);
   }
   // the race itself is on screen (not the loading screen); pages without the usual track count as ready
   function raceReady() {
@@ -2287,14 +2334,17 @@
   // at last time, in this same window, is put back before the page draws, and it is held until the page has settled.
   const KEY_LAYOUT = 'nt-dark-layout';
   let sizeHoldUntil = 0, sizeForceUntil = 0, sizeCand = null;
+  let layStats = true;           // 1.0.4: whether Mod Suite's stats were under the race last time (wait for them if so)
+  const readLayout = () => { let lay = null; try { lay = JSON.parse(read(KEY_LAYOUT, 'null')); } catch (e) {} return lay && typeof lay === 'object' ? lay : null; };
   function restoreLayout() {
     const de = document.documentElement;
     if (dcMode === 'hide' && dcDoneAt && dcDoneAt >= lastReset(Date.now())) de.setAttribute('data-ntd-dcdone', '');
-    if (sizeMode === 'normal') return;
-    let lay = null; try { lay = JSON.parse(read(KEY_LAYOUT, 'null')); } catch (e) {}
-    const fits = lay && lay.w === window.innerWidth && lay.h === window.innerHeight && lay.m === sizeMode && lay.z > 0.5;
+    const lay = readLayout();
+    layStats = !(lay && lay.s === false);
+    if (sizeMode === 'normal' || !CAN_ZOOM) return;
+    const fits = lay && lay.w === window.innerWidth && lay.h === window.innerHeight && lay.m === sizeMode && lay.z > 0.5 && lay.z <= 1.8;
     // nothing saved for this window yet: open at a close estimate (one small correction later, instead of a big jump)
-    zoomNow = fits ? lay.z : Math.floor(sizeGuess(sizeMode, window.innerWidth, window.innerHeight) * 200) / 200;
+    zoomNow = fits ? lay.z : Math.floor(sizeGuess(sizeMode, window.innerWidth, window.innerHeight, layStats) * 200) / 200;
     de.setAttribute('data-ntd-size', sizeMode);
     de.style.setProperty('--ntd-zoom', String(zoomNow));
     narrowTick();
@@ -2303,6 +2353,10 @@
   // Worked out from the race size itself (not measured later), so the stats never switch layout after they appear.
   function narrowTick() {
     const de = document.documentElement;
+    // 1.0.4: a window narrower than the stats need (1000px): they shrink evenly to fit, with a little room at the sides
+    const sz = Math.min(1, (de.clientWidth - 24) / 1000);
+    const szv = sz > 0.3 && sz < 0.995 ? sz.toFixed(3) : '';
+    if (de.style.getPropertyValue('--ntd-szoom') !== szv) { if (szv) de.style.setProperty('--ntd-szoom', szv); else de.style.removeProperty('--ntd-szoom'); }
     let w;
     if (de.hasAttribute('data-ntd-size')) w = Math.max(1000, 1024 * zoomNow);
     else { const sr = document.querySelector('.nt-stats-root[data-ntd-stats]'); if (!sr) return; w = sr.getBoundingClientRect().width; }
@@ -2325,11 +2379,20 @@
       if (ok !== st.hasAttribute('data-ntd-stats')) { if (ok) st.setAttribute('data-ntd-stats', ''); else st.removeAttribute('data-ntd-stats'); }
     }
   }
-  function saveLayout() {
-    if (!document.querySelector('.nt-stats-root .nt-stats-metric')) return;    // only a fully built page counts
-    const lay = { w: window.innerWidth, h: window.innerHeight, m: sizeMode, z: zoomNow };
+  // only a fully built page counts: with Mod Suite's stats in, or (without Mod Suite) once the page has settled
+  function saveLayout(stats) {
+    const lay = { w: window.innerWidth, h: window.innerHeight, m: sizeMode, z: zoomNow, s: !!stats };
     const txt = JSON.stringify(lay);
     if (read(KEY_LAYOUT, '') !== txt) write(KEY_LAYOUT, txt);
+    wsNoted = false;
+  }
+  // 1.0.4: Nitro Type's Widescreen is on: remembered, so the next race doesn't draw the track extra sharp for nothing
+  let wsNoted = false;
+  function noteWidescreen() {
+    if (wsNoted) return;
+    wsNoted = true;
+    const lay = readLayout();
+    if (!(lay && lay.fs)) write(KEY_LAYOUT, JSON.stringify(Object.assign({}, lay || {}, { fs: 1 })));
   }
   let blend = BLENDS.includes(read(KEY_BLEND, '0.7')) ? read(KEY_BLEND, '0.7') : '0.7';
   let trackChanged = false;      // a track setting changed: say it starts with the next race
@@ -2378,12 +2441,12 @@
       panel.querySelectorAll('[data-g="xtra"] button').forEach((b) => b.classList.toggle('u-on', b.dataset.v === 'snow' ? snowfallOn : lightsOn));
       const mb = panel.querySelector('#ntd-mode'); if (mb) mb.setAttribute('aria-pressed', String(themeOn));
       const pl = panel.querySelector('#ntd-powerlab'); if (pl) pl.textContent = themeOn ? 'Nightshift on' : 'Nightshift off';
-      panel.classList.toggle('u-off', !themeOn);
+      panel.classList.toggle('u-off', !themeOn || !SUPPORTED);
       panel.querySelectorAll('[data-g="track"] button').forEach((b) => b.classList.toggle('u-on', b.dataset.v === trackMode));
       panel.classList.toggle('u-editing', editing);
       const sb = panel.querySelector('#ntd-skipbtn');
       if (sb) { sb.textContent = editing ? 'Done' : 'Choose'; sb.classList.toggle('u-on', editing); }
-      const hn = panel.querySelector('#ntd-heroname'); if (hn) hn.textContent = themeOn ? sp.n : 'Theme off';
+      const hn = panel.querySelector('#ntd-heroname'); if (hn) hn.textContent = !SUPPORTED ? 'Update your browser' : themeOn ? sp.n : 'Theme off';
       const sn = panel.querySelector('#ntd-skipnote');
       if (sn) {
         const warn = Date.now() < warnUntil;
@@ -2394,7 +2457,7 @@
       const note = panel.querySelector('#ntd-rotnote'); if (note) note.textContent = rotateNote();
     }
     extrasTick();
-    siteKey = null; siteTick();
+    siteKey = null; siteTick(true);
   }
 
   // v17: the menu is on every Nitro Type page; race-only rows hide away from the race
@@ -2405,7 +2468,7 @@
     if (panel) panel.classList.toggle('u-site', !isRace());
   }
   function sync() {
-    const next = themeOn && isRace();      // v17.3: off = nothing on any page changes (the menu stays, to turn it back on)
+    const next = SUPPORTED && themeOn && isRace();      // v17.3: off = nothing on any page changes (the menu stays, to turn it back on)
     const was = active;
     if (next && !was) { sizeHoldUntil = Date.now() + 9000; restoreLayout(); }
     active = next;
@@ -2519,6 +2582,7 @@
     return !!(copy && copy.querySelector('.is-typed, .is-correct, .is-incorrect'));
   }
   function rotateNote() {
+    if (!SUPPORTED) return 'Nightshift needs a newer browser';
     if (rotateMode === 'off') return '';
     const left = periodMs() - (Date.now() - lastChange);
     if (left <= 0) return isRace() ? 'changes after this race' : 'changes on your next race';
@@ -2557,7 +2621,7 @@
       sizeForceUntil = Date.now() + 900; sizeTick();
       if (active) rescanSync();
     }
-    siteKey = null; siteTick();
+    siteKey = null; siteTick(true);
     extrasTick();
     applyAttrs();
   }
@@ -2591,7 +2655,7 @@
         </div>
         <div class="u-sec">
           <div class="u-h">Color</div>
-          <div class="u-swatches" data-g="accent">${ACCENTS.map((a) => `<button type="button" data-v="${a.k}" title="${a.n}" style="--sw:${swatchCss(a)}"></button>`).join('')}</div>
+          <div class="u-swatches" data-g="accent">${ACCENTS.map((a) => `<button type="button" data-v="${a.k}" title="${a.n}" aria-label="${a.n}" style="--sw:${swatchCss(a)}"></button>`).join('')}</div>
           <div class="u-row"><span>Auto-change</span>
             <div class="u-seg" data-g="rotate" title="Change color on its own"><button type="button" data-v="off">Off</button><button type="button" data-v="5">5 min</button><button type="button" data-v="10">10 min</button><button type="button" data-v="30">30 min</button></div></div>
           <div class="u-row"><span>Skip colors</span>
@@ -2645,7 +2709,7 @@
     requestAnimationFrame(fadeFrame);
     setInterval(sceneryTick, 900);
     setInterval(dcTick, 1000);
-    setInterval(siteTick, 1500);
+    setInterval(() => siteTick(false), 1500);
     setInterval(flashGuard, 60);
     observer.observe(document.documentElement, {
       childList: true, subtree: true, attributes: true, attributeFilter: ['class']
