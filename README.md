@@ -31,7 +31,7 @@ screen, and nothing else.
 
 Updates install themselves: Tampermonkey checks for a new version about once a day.
 
-Found a problem? **[Join the Nightshift Discord](https://discord.gg/DATsHqbvjM)** and post it in #bug-reports, with a screenshot if you can. New versions are announced in #announcements. The server is just for bug reports and announcements, not general chat. Have an idea for the theme? Send the creator a DM on Discord.
+Found a problem? **[Join the Nightshift Discord](https://discord.gg/DATsHqbvjM)** and post it in #bug-reports, with a screenshot if you can. New versions are announced in #announcements. The server is just for bug reports, suggestions and announcements, not general chat. Have an idea for the theme? Post it in #suggestions.
 
 ## Screenshots
 
