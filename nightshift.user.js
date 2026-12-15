@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Nightshift — dark theme for Nitro Type
 // @namespace    nightshift-nitrotype
-// @version      1.0.5
+// @version      1.0.6
 // @description  A soft dark theme for Nitro Type: 18 gradient colors that can change on their own, a Winter Night track with snowfall, a race that fills your screen, and a clean stats layout for Mod Suite. Fan-made; not affiliated with Nitro Type.
 // @author       speedyspeedster724
 // @license      Copyright speedyspeedster724
@@ -39,7 +39,7 @@
   const KEY_TRACK = 'nt-dark-track';           // 'winter' (default) | 'original'
   const KEY_SNOWFALL = 'nt-dark-snowfall';     // '1' (default) = snow instead of rain / leaves
   const KEY_LIGHTS = 'nt-dark-lights';         // '1' = string lights along the top of the track
-  const TRK_VER = 'ntdwinter1';                // marks our track pictures, so we can hand the game our own
+  const TRK_VER = 'ntdwinter2';                // marks our track pictures, so we can hand the game our own (1.0.6: calmer road)
   const lsGet = (k, d) => { try { const v = localStorage.getItem(k); return v === null ? d : v; } catch (e) { return d; } };
   // v14: Race size. 'fit' (default) scales the race and stats up until the race fills the screen's height,
   // 'wide' fills the width, 'normal' leaves Nitro Type's own size.
@@ -81,52 +81,154 @@
   let trackMode = lsGet(KEY_TRACK, 'winter') === 'original' ? 'original' : 'winter';
   let snowfallOn = lsGet(KEY_SNOWFALL, '1') !== '0';
   let lightsOn = lsGet(KEY_LIGHTS, '1') === '1';
-  let trackData = null;                        // the game's track list, once it has loaded
-  const trackSaved = {};                       // the game's own version of every track we change
-
-  const nativeParse = JSON.parse;
-  JSON.parse = function () {
-    const out = nativeParse.apply(this, arguments);
+  // 1.0.6: what Nightshift knows about the game's track list is kept on the page itself, one record per page, so the
+  // page around the race and the race's own copy of Nightshift (see guardRaceFrames) share it.
+  const TRACKS_SYM = Symbol.for('nightshift.tracks');
+  const PARSE_SYM = Symbol.for('nightshift.parseHook');
+  const IMG_SYM = Symbol.for('nightshift.trackImages');
+  const NATIVE_SYM = Symbol.for('nightshift.parseNative');
+  const REFRAME_SYM = Symbol.for('nightshift.reframe');
+  const RELOAD_SYM = Symbol.for('nightshift.raceAgain');
+  const MISS_KEY = 'nt-dark-trackmiss';
+  function trackState(w) {
     try {
-      if (!trackData && out && out.tracks && out.spritesheets && out.tracks.speedway) {
-        JSON.parse = nativeParse;              // found it: step back out of the way
-        adoptTracks(out);
+      const doc = w.document;
+      let st = w[TRACKS_SYM];
+      if (!st || st.doc !== doc) {
+        st = { doc, M: null, saved: {}, req: null, late: false, missed: false };
+        Object.defineProperty(w, TRACKS_SYM, { value: st, configurable: true, writable: true });
       }
+      return st;
+    } catch (e) { return null; }
+  }
+  const tracksHere = () => { const st = trackState(window); return st ? st.M : null; };
+  const isManifest = (o) => { try { return !!(o && typeof o === 'object' && o.tracks && o.spritesheets && o.tracks.speedway); } catch (e) { return false; } };
+  // the track settings: this page's own, or fresh from storage (which every frame of the site shares) for a race frame
+  // looked after from outside
+  function trackPrefs(w) {
+    if (w === window) { const on = SUPPORTED && themeOn; return { on, winter: on && trackMode === 'winter', snow: snowfallOn, lights: lightsOn }; }
+    const on = SUPPORTED && lsGet(KEY_ON, '1') !== '0';
+    return { on, winter: on && lsGet(KEY_TRACK, 'winter') !== 'original', snow: lsGet(KEY_SNOWFALL, '1') !== '0', lights: lsGet(KEY_LIGHTS, '1') === '1' };
+  }
+
+  // The game reads its track list once, as it starts; we step in the moment it is read.
+  function hookParse(w) {
+    try {
+      const J = w.JSON, native = J.parse;
+      if (typeof native !== 'function' || native[PARSE_SYM]) return;   // one of ours is already there
+      const st = trackState(w);
+      if (!st || st.M) return;
+      const hook = function () {
+        const out = native.apply(this, arguments);
+        try { if (isManifest(out)) adoptTracks(w, out); } catch (e) {}
+        return out;
+      };
+      Object.defineProperty(hook, PARSE_SYM, { value: true });
+      Object.defineProperty(hook, NATIVE_SYM, { value: native });
+      J.parse = hook;
     } catch (e) {}
-    return out;
-  };
-  function adoptTracks(M) {
-    trackData = M;
+  }
+  function adoptTracks(w, M) {
+    const st = trackState(w);
+    if (!st || st.M || !isManifest(M)) return;
+    st.M = M;
+    // found it: step back out of the way (only if no other script has wrapped JSON.parse since; theirs stays)
+    try { const cur = w.JSON.parse; if (cur && cur[PARSE_SYM] && typeof cur[NATIVE_SYM] === 'function') w.JSON.parse = cur[NATIVE_SYM]; } catch (e) {}
     for (const id of Object.keys(M.tracks)) for (const v of Object.keys(M.tracks[id] || {})) {
       const path = `tracks/${id}/${v}`;
-      trackSaved[path] = { id, v, comp: M.tracks[id][v], sheet: M.spritesheets[path] };
+      st.saved[path] = { id, v, comp: M.tracks[id][v], sheet: M.spritesheets[path] };
     }
-    applyTrackMode();
+    applyTrackMode(w);
+    try { if (/^\/race(\/|$)/.test(w.location.pathname)) w.sessionStorage.removeItem(MISS_KEY); } catch (e) {}
   }
-  // Called when the data loads, and again when a setting changes (the game picks it up from the next race).
-  function applyTrackMode() {
-    const M = trackData;
+  // Called when the list is read, and again when a setting changes (the game picks it up from the next race).
+  function applyTrackMode(w = window) {
+    const st = trackState(w), M = st && st.M;
     if (!M) return;
-    const snow = trackSaved['tracks/snow/default'];
+    const p = trackPrefs(w);
+    // a race frame looked after from outside gets its lists made in its own world, like the game's own
+    const own = w === window;
+    const mk = (x) => (own ? x : w.JSON.parse(JSON.stringify(x)));
+    const snow = st.saved['tracks/snow/default'];
     const snowFx = snow && snow.comp && snow.comp.effect;
-    const on = SUPPORTED && themeOn;
-    const winter = on && trackMode === 'winter';   // off: the game's own tracks, untouched
-    const sheet = winter ? winterFrames() : null;
-    for (const path of Object.keys(trackSaved)) {
-      const o = trackSaved[path];
+    const sheet = p.winter ? mk(winterFrames()) : null;   // off: the game's own tracks, untouched
+    for (const path of Object.keys(st.saved)) {
+      const o = st.saved[path];
       if (!o.comp || typeof o.comp !== 'object') continue;
-      const comp = Object.assign({}, o.comp);
-      if (winter) {
-        comp.track = winterLayout();
-        comp.lighting = { alpha: 0.4, x: -7, y: 15 };
+      const comp = Object.assign(own ? {} : new w.Object(), o.comp);
+      if (p.winter) {
+        comp.track = mk(winterLayout(p.lights));
+        comp.lighting = mk({ alpha: 0.4, x: -7, y: 15 });
         M.spritesheets[path] = sheet;
-        if (snowfallOn && snowFx) comp.effect = snowFx; else delete comp.effect;
+        if (p.snow && snowFx) comp.effect = snowFx; else delete comp.effect;
       } else {
         M.spritesheets[path] = o.sheet;
-        if (on && snowfallOn && snowFx) comp.effect = snowFx;
+        if (p.on && p.snow && snowFx) comp.effect = snowFx;
       }
       M.tracks[o.id][o.v] = comp;
     }
+  }
+
+  // 1.0.6: the browser sometimes starts Nightshift a moment after the page has begun (more often inside the race's
+  // frame). If the page read its track list before that, the step above never sees it, so Nightshift finds the list in
+  // the page's loaded code instead. Winter Night can still be handed over then, as long as the race hasn't picked its
+  // track: the race picks it, and starts loading its pictures, in one go right after it first sets its loading status
+  // (swapping afterwards would break the race's loading).
+  function findManifest(w, st) {
+    try { const R = w.RENDERER, M = R && R.animator && R.animator.manifest; if (isManifest(M)) return M; } catch (e) {}
+    try {
+      if (!st.req) {
+        const q = w.webpackJsonp;
+        if (!q || typeof q.push !== 'function' || q.push === w.Array.prototype.push) return null;   // the page's code hasn't started
+        const id = 'ntd-tracks-' + Math.random().toString(36).slice(2);
+        q.push([[id], { [id]: (m, e, r) => { st.req = r; } }, [[id]]]);
+        if (!st.req) st.req = { c: null };   // asked once; never again for this page
+      }
+      const cache = st.req.c;
+      if (!cache) return null;
+      for (const k of Object.keys(cache)) { const ex = cache[k] && cache[k].exports; if (isManifest(ex)) return ex; }
+    } catch (e) {}
+    return null;
+  }
+  function trackPicked(w) {
+    try {
+      const R = w.RENDERER;
+      if (R) return typeof R.setLoadingStatus !== 'function' || !!R.loadingStatus;   // a game we don't know: don't risk it
+      return !!w.document.querySelector('#raceContainer canvas, .racev3-track canvas');
+    } catch (e) { return true; }
+  }
+  function lateAdopt() {
+    const st = trackState(window);
+    if (!st || st.M) return true;
+    const M = findManifest(window, st);
+    if (!M) return false;                          // not read yet: the step above sees it when it is
+    if (trackPicked(window)) { raceMissed(window); return true; }
+    adoptTracks(window, M);
+    return true;
+  }
+  // Too late for this race (it had already picked its track): start it again once, before it begins (prepared by the
+  // page around the race, see reframe; a plain reload if that page has no Nightshift). Never twice in a row.
+  function raceMissed(w) {
+    try {
+      const st = trackState(w);
+      if (!st || st.missed || st.M) return;
+      st.missed = true;
+      if (!trackPrefs(w).winter || !/^\/race(\/|$)/.test(w.location.pathname)) return;
+      const R = w.RENDERER;
+      if (R && R.state && R.state.isStarted) return;
+      const ss = w.sessionStorage, at = +ss.getItem(MISS_KEY) || 0;
+      if (Date.now() - at < 20000) {
+        ss.removeItem(MISS_KEY);
+        console.info('[Nightshift] This race had picked its track before Nightshift could step in, so Winter Night starts with the next race.');
+        return;
+      }
+      ss.setItem(MISS_KEY, String(Date.now()));
+      if (!ss.getItem(MISS_KEY)) return;   // can't remember it: never risk a loop
+      console.info('[Nightshift] This race had picked its track before Nightshift could step in; starting it again for Winter Night.');
+      let ok = false;
+      try { const go = w.top && w.top[REFRAME_SYM]; ok = typeof go === 'function' && go(w) === true; } catch (e) {}
+      if (!ok) w.location.reload();
+    } catch (e) {}
   }
 
   // Where each picture sits in our two track images (x, y, width, height, which image)
@@ -142,7 +244,7 @@
   }
 
   // The layout: same building blocks the game's own tracks use (road tiles 416 wide, scenery above the road).
-  function winterLayout() {
+  function winterLayout(lights) {
     const bank = (img) => ({ type: 'sprite', image: img, props: { 'pivot.y': 1, y: -355 } });
     const road = (img) => ({ type: 'sprite', image: img, role: 'base' });
     const banks = [':pick', 'bank_1', 'bank_2', 'bank_1', 'bank_3'];
@@ -156,11 +258,11 @@
     const glow = (x) => ({ type: 'sprite', image: 'glow', props: { x, y: -376, blend: 'add', alpha: 0.72, scale: 2.1 },
       animation: { duration: 2600, flip: true, keyframes: [{ alpha: 0.5 }] } });
     const rail = (cols, x) => ({ type: 'repeater', cols, props: { x }, compose: [{ type: 'sprite', image: 'rail', props: { 'pivot.y': 1, y: -336 } }] });
-    const lights = (cols, x) => (lightsOn ? [rail(cols, x)] : []);
+    const lit = (cols, x) => (lights ? [rail(cols, x)] : []);
     // The game draws each list from the bottom up: things listed first end up on top.
     return {
       start: [
-        ...lights(7, -800),
+        ...lit(7, -800),
         { type: 'marker', role: 'line', props: { tint: 16711680, width: 1, height: 600, x: -20 } },
         { type: 'group', merge: true, compose: [
           pines(4, -760, 640, -418, 120),
@@ -170,7 +272,7 @@
         ] }
       ],
       finish: [
-        ...lights(7, 0),
+        ...lit(7, 0),
         { type: 'group', merge: true, compose: [
           pines(4, 120, 640, -418, 120),
           { type: 'sprite', image: 'finish_line' },
@@ -180,14 +282,14 @@
       order: [0, 1, 0, 2, 1, 0, 2, 1, 0, 1, 2, 0, 1, 2],
       repeating: [
         // open snowfield, a few pines
-        { compose: [...lights(6, 0), { type: 'group', merge: true, compose: [pines(4, 160, 640, -420, 150), tiles(6, banks, 'road_1')] }] },
+        { compose: [...lit(6, 0), { type: 'group', merge: true, compose: [pines(4, 160, 640, -420, 150), tiles(6, banks, 'road_1')] }] },
         // street lamps with warm light spilling onto the snow
         { compose: [
-          ...lights(6, 0), glow(416), glow(1664),
+          ...lit(6, 0), glow(416), glow(1664),
           { type: 'group', merge: true, compose: [lamp(416), lamp(1664), pines(2, 900, 520, -424, 60), tiles(6, banks, [':pick', 'road_1', 'road_2'])] }
         ] },
         // pine grove
-        { compose: [...lights(6, 0), { type: 'group', merge: true, compose: [
+        { compose: [...lit(6, 0), { type: 'group', merge: true, compose: [
           pines(5, 170, 500, -400, 110), pines(9, 40, 280, -430, 90), tiles(6, 'bank_3', 'road_2')
         ] }] }
       ]
@@ -196,19 +298,128 @@
 
   // Our track pictures are painted right here (once), and handed to the game in place of the track's own images.
   const atlasCache = {};
-  const srcDesc = Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, 'src');
-  if (srcDesc && srcDesc.set) {
-    Object.defineProperty(HTMLImageElement.prototype, 'src', {
-      configurable: true, enumerable: srcDesc.enumerable, get: srcDesc.get,
-      set(v) {
-        if (typeof v === 'string' && v.indexOf(TRK_VER) > 0) {
-          const m = /\/tracks\/[^/?]+\/[^/?]+\.(jpg|png)\?/.exec(v);
-          if (m) { try { v = atlasCache[m[1]] || (atlasCache[m[1]] = m[1] === 'jpg' ? paintWinterJpg() : paintWinterPng()); } catch (e) {} }
+  function hookImages(w) {
+    try {
+      const P = w.HTMLImageElement.prototype;
+      if (Object.prototype.hasOwnProperty.call(P, IMG_SYM)) return;   // one of ours is already there
+      const d = Object.getOwnPropertyDescriptor(P, 'src');
+      if (!d || !d.set) return;
+      Object.defineProperty(P, 'src', {
+        configurable: true, enumerable: d.enumerable, get: d.get,
+        set(v) {
+          if (typeof v === 'string' && v.indexOf(TRK_VER) > 0) {
+            const m = /\/tracks\/[^/?]+\/[^/?]+\.(jpg|png)\?/.exec(v);
+            if (m) { try { v = atlasCache[m[1]] || (atlasCache[m[1]] = m[1] === 'jpg' ? paintWinterJpg() : paintWinterPng()); } catch (e) {} }
+          }
+          return d.set.call(this, v);
         }
-        return srcDesc.set.call(this, v);
-      }
-    });
+      });
+      Object.defineProperty(P, IMG_SYM, { value: true });
+    } catch (e) {}
   }
+  hookImages(window);
+  hookParse(window);
+  if (!lateAdopt()) {
+    // keep looking for a little while, in case another script stands between the game and the step above
+    let tries = 0;
+    const t = setInterval(() => { if (lateAdopt() || ++tries > 150) clearInterval(t); }, 100);
+  }
+
+  // 1.0.6: Nitro Type shows each race in a frame inside the page, and that frame reloads itself for every new race. A
+  // reloaded page starts before anything can prepare it, and the browser sometimes starts Nightshift in it too late
+  // (after the race has picked its track). A brand-new frame is different: the browser keeps its blank starting page
+  // for the race page that loads into it, so whatever is set up on that blank page is already in place when the race's
+  // own code starts. So the page around the race prepares every race frame the moment it appears, and "race again"
+  // puts the same frame back in place (a brand-new one) instead of reloading it. Every race then starts like the first.
+  const sameSiteFrame = (f) => { try { const v = f.getAttribute('src'); return !!v && new URL(v, location.href).origin === location.origin; } catch (e) { return false; } };
+  function prepFrame(f) {
+    try {
+      const w = f.contentWindow;
+      if (!SUPPORTED || !w || w.location.href !== 'about:blank') return;   // only the blank starting page
+      hookImages(w);
+      hookParse(w);
+    } catch (e) {}
+  }
+  function reframe(fw) {
+    try {
+      if (!trackPrefs(fw).on) return false;
+      const href = fw.location.href;
+      if (new URL(href).origin !== location.origin) return false;
+      const all = document.getElementsByTagName('iframe');
+      let f = null;
+      for (let i = 0; i < all.length; i++) if (all[i].contentWindow === fw) { f = all[i]; break; }
+      const box = f && f.parentNode;
+      if (!box) return false;
+      const next = f.nextSibling, focused = document.activeElement === f;
+      box.removeChild(f);
+      if (f.getAttribute('src') !== href) f.setAttribute('src', href);   // where the race is now (a reload keeps that)
+      box.insertBefore(f, next);
+      prepFrame(f);
+      if (focused) { try { f.focus(); } catch (e) {} }   // typing goes straight to the next race, as after a reload
+      return true;
+    } catch (e) { return false; }
+  }
+  if (window.top === window) {
+    try { Object.defineProperty(window, REFRAME_SYM, { value: reframe, configurable: true }); } catch (e) {}
+    const seeFrames = (nodes) => {
+      for (const n of nodes) {
+        if (!n || n.nodeType !== 1) continue;
+        if (n.tagName === 'IFRAME') { if (sameSiteFrame(n)) prepFrame(n); continue; }
+        if (!n.firstElementChild) continue;
+        const l = n.getElementsByTagName('iframe');
+        for (let i = 0; i < l.length; i++) if (sameSiteFrame(l[i])) prepFrame(l[i]);
+      }
+    };
+    try {
+      new MutationObserver((recs) => {
+        for (const r of recs) {
+          if (r.type === 'attributes') { if (r.target.tagName === 'IFRAME' && sameSiteFrame(r.target)) prepFrame(r.target); }   // its address set just after it was added
+          else if (r.addedNodes.length) seeFrames(r.addedNodes);
+        }
+      }).observe(document, { childList: true, subtree: true, attributes: true, attributeFilter: ['src'] });
+    } catch (e) {}
+    seeFrames([document.documentElement]);
+  } else {
+    // the race frame: Nitro Type's "race again" (also used by Mod Suite) goes through its own reload helper, which
+    // reloads this frame; it is handed to the page around the race instead (a plain reload if that page has no Nightshift)
+    const wrapRaceAgain = () => {
+      try {
+        const orig = window.__reloadPage;
+        if (typeof orig !== 'function' || orig[RELOAD_SYM] || typeof window.top[REFRAME_SYM] !== 'function') return;
+        const me = window;
+        const wrapped = function (target) {
+          if (target !== me) return orig.apply(this, arguments);
+          return orig.call(this, { location: { reload() {
+            let ok = false;
+            try { const go = me.top[REFRAME_SYM]; ok = typeof go === 'function' && go(me) === true; } catch (e) {}
+            if (!ok) me.location.reload();
+          } } });
+        };
+        Object.defineProperty(wrapped, RELOAD_SYM, { value: true });
+        window.__reloadPage = wrapped;
+      } catch (e) {}
+    };
+    setInterval(wrapRaceAgain, 500);
+  }
+
+  // Any other new race frame (one reloaded some other way) is looked after as well: Winter Night as soon as the frame
+  // reads its track list, or the race started again, prepared, if it had already picked its track.
+  function guardRaceFrames() {
+    const frames = document.getElementsByTagName('iframe');
+    for (let i = 0; i < frames.length; i++) {
+      let w = null;
+      try { w = frames[i].contentWindow; if (!w || !/^\/race(\/|$)/.test(w.location.pathname)) continue; } catch (e) { continue; }
+      const st = trackState(w);
+      if (!st || st.M || st.late) continue;
+      hookImages(w);
+      hookParse(w);
+      const M = findManifest(w, st);
+      if (!M) continue;
+      if (trackPicked(w)) { st.late = true; raceMissed(w); continue; }
+      adoptTracks(w, M);
+    }
+  }
+  if (window.top === window) setInterval(guardRaceFrames, 40);
 
   // ---- painting helpers ----
   const seeded = (s) => () => { s |= 0; s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
@@ -229,27 +440,23 @@
       const lanes = [27].concat(LANE_LINES, [692]);
       for (let i = 0; i < 5; i++) {
         const c = (lanes[i] + lanes[i + 1]) / 2;
-        for (const d of [-30, 30]) { g.fillStyle = `rgba(150,170,210,${0.05 + rnd() * 0.03})`; g.fillRect(ox - 30, oy + c + d - 6, w + 60, 12); }
+        for (const d of [-30, 30]) { g.fillStyle = 'rgba(150,170,210,.065)'; g.fillRect(ox - 30, oy + c + d - 6, w + 60, 12); }   // 1.0.6: same on every tile, so no seams
       }
       g.filter = 'none';
     }
-    // a dusting of snow
-    for (let i = 0; i < 170; i++) {
-      g.fillStyle = `rgba(200,214,238,${0.04 + rnd() * 0.1})`;
-      const r = rnd() < 0.85 ? 1 : 1.8;
-      g.beginPath(); g.arc(ox + rnd() * w, oy + 30 + rnd() * (h - 60), r, 0, TAU); g.fill();
+    // a faint dusting of snow (1.0.6: fewer, fainter and soft, so the road doesn't shimmer as it scrolls past)
+    g.filter = 'blur(1px)';
+    for (let i = 0; i < 60; i++) {
+      g.fillStyle = `rgba(200,214,238,${0.03 + rnd() * 0.05})`;
+      g.beginPath(); g.arc(ox + rnd() * w, oy + 30 + rnd() * (h - 60), 1.6, 0, TAU); g.fill();
     }
-    // lane lines: long, soft-edged dashes (clean at any size)
-    g.filter = 'blur(.8px)';
-    g.fillStyle = 'rgba(214,226,246,.4)';
-    for (const y of LANE_LINES) for (const x0 of [34, 242]) {
-      g.beginPath();
-      if (g.roundRect) g.roundRect(ox + x0, oy + y - 5, 140, 10, 5); else g.rect(ox + x0, oy + y - 5, 140, 10);   // 1.0.4: older browsers
-      g.fill();
-    }
+    // lane lines: 1.0.6: one unbroken, soft line per lane instead of dashes (dashes flicker past the eye while you type)
+    g.filter = 'blur(1px)';
+    g.fillStyle = 'rgba(214,226,246,.24)';
+    for (const y of LANE_LINES) g.fillRect(ox - 10, oy + y - 3, w + 20, 6);
     g.filter = 'none';
     // edge lines
-    g.fillStyle = 'rgba(214,226,246,.42)';
+    g.fillStyle = 'rgba(214,226,246,.36)';
     g.fillRect(ox, oy + 30, w, 3); g.fillRect(ox, oy + 686, w, 3);
     // ploughed snow along both edges (the top one meets the snowbank above the road)
     const lip = (top) => {
@@ -285,10 +492,9 @@
       }
     }
     // little sparkles in the snow
-    for (let i = 0; i < 70; i++) {
-      const x = ox + rnd() * w, y = oy + rnd() * h, a = 0.25 + rnd() * 0.6;
-      g.fillStyle = `rgba(235,242,255,${a})`; g.fillRect(x, y, 1, 1);
-      if (rnd() < 0.12) { g.fillStyle = `rgba(235,242,255,${a * 0.5})`; g.fillRect(x - 1, y, 3, 1); g.fillRect(x, y - 1, 1, 3); }
+    for (let i = 0; i < 24; i++) {   // 1.0.6: fewer and dimmer, so the snowbanks don't twinkle as they go by
+      const x = ox + rnd() * w, y = oy + rnd() * h;
+      g.fillStyle = `rgba(235,242,255,${0.12 + rnd() * 0.22})`; g.fillRect(x, y, 1, 1);
     }
     // a soft crease, then the ploughed ridge right at the road
     g.filter = 'blur(3px)';
@@ -314,12 +520,12 @@
     const g = c.getContext('2d', { willReadFrequently: true });
     g.fillStyle = '#1c2233'; g.fillRect(0, 0, c.width, c.height);
     const rnd = seeded(7);
-    paintRoad(g, 0, 0, rnd, false);
+    paintRoad(g, 0, 0, rnd, true);      // 1.0.6: both road tiles alike (they alternate along the track)
     paintRoad(g, 418, 0, rnd, true);
     paintBank(g, 0, 721, seeded(11), 1);
     paintBank(g, 418, 721, seeded(23), 2);
     paintBank(g, 836, 721, seeded(37), 3);
-    addGrain(g, c.width, c.height, 9, seeded(3));
+    addGrain(g, c.width, c.height, 4, seeded(3));   // 1.0.6: lighter grain (fine noise shimmers when it moves)
     return c.toDataURL('image/jpeg', 0.9);
   }
 
@@ -429,7 +635,7 @@
   const KEY_ROT_RACES = 'nt-dark-rot-races';   // races done with the current color
   const KEY_ROT_TIME = 'nt-dark-rot-time';     // when the color last changed
   const KEY_SKIP = 'nt-dark-skip';             // v8: colors left out of the automatic change (JSON list of keys)
-  const KEY_BLEND = 'nt-dark-blend';           // v10: how strong the glow around the race is: 0 | 0.4 | 0.7 | 1
+  const KEY_BLEND = 'nt-dark-blend';           // v10: how strong the glow around the race is: 0 | 0.7 | 1 (1.0.6: 0.4 became 0.7)
   const CLS = 'nt-dark-console';
   // v8: each :not(#id) counts as an ID, which outranks Mod Suite's long attribute selectors, so these rules win.
   const R = 'html.' + CLS + ':not(#ntd-p1):not(#ntd-p2):not(#ntd-p3)';
@@ -833,7 +1039,7 @@
     display: grid !important; container-type: inline-size; position: relative;
     grid-template-columns: [c1s] var(--ntd-cw3) [c1e] var(--ntd-g) [c2s] calc(var(--ntd-cw3) / 2) [c2m] calc(var(--ntd-cw3) / 2) [c2e]
       var(--ntd-g) [c3s] calc(var(--ntd-cw3) * .56) [c3m] calc(var(--ntd-cw3) * .44) [c3x c3e] !important;
-    grid-template-rows: [hd] var(--ntd-hd) [sp] calc(5px * var(--ntd-sf)) [r1] auto [r2] auto [r3] auto [cb] 6px [tb] auto !important;
+    grid-template-rows: [hd] var(--ntd-hd) [sp] calc(5px * var(--ntd-sf)) [r1] auto [r2] auto [r3] auto [r4] auto [cb] 6px [tb] auto !important;
     gap: 0 !important; align-items: center !important; justify-content: center !important;
     padding: 0 !important; margin-top: 8px !important; color: var(--ntd-val) !important; text-shadow: none !important;
     font-size: calc(13.5px * var(--ntd-sf)); line-height: 1.25; border: 0 !important; border-radius: 0 !important;
@@ -995,16 +1201,17 @@
   ${R} .nt-stats-root:where([data-ntd-stats]) .nt-stats-metric-team-races::before  { content: 'Team'; }
   ${R} .nt-stats-root:where([data-ntd-stats]) .nt-stats-metric-playtime::before    { content: 'Played'; }
   ${R} .nt-stats-root:where([data-ntd-stats]) .nt-stats-metric-rta::before         { content: 'Real time'; }
-  /* Session and Goal under the race numbers, with the rule on top */
-  ${R} .nt-stats-root:where([data-ntd-stats]) :is(.nt-stats-metric-session-races, .nt-race-goal-metric) { align-self: end; background-position: 0 0 !important; }
+  /* 1.0.6: Session and Real time (how long this session has run) side by side under the race numbers, Goal on the
+     line below across both, each with the rule on top */
+  ${R} .nt-stats-root:where([data-ntd-stats]) :is(.nt-stats-metric-session-races, .nt-stats-metric-rta, .nt-race-goal-metric) { align-self: end; background-position: 0 0 !important; }
   ${R} .nt-stats-root:where([data-ntd-stats]) .nt-stats-metric-session-races { grid-area: r3 / c2s / r3 / c2m; margin-right: 10px !important; }
-  ${R} .nt-stats-root:where([data-ntd-stats]) .nt-race-goal-metric          { grid-area: r3 / c2m / r3 / c2e; margin-left: 10px !important; }
+  ${R} .nt-stats-root:where([data-ntd-stats]) .nt-stats-metric-rta           { grid-area: r3 / c2m / r3 / c2e; margin-left: 10px !important; }
+  ${R} .nt-stats-root:where([data-ntd-stats]) .nt-race-goal-metric          { grid-area: r4 / c2s / r4 / c2e; }
 
   /* ---- column 3: Career and season ---- */
   ${R} .nt-stats-root:where([data-ntd-stats]) .nt-stats-metric-total-races { grid-area: r1 / c3s / r1 / c3m; margin-right: 10px !important; }
   ${R} .nt-stats-root:where([data-ntd-stats]) .nt-stats-metric-team-races  { grid-area: r1 / c3m / r1 / c3e; margin-left: 10px !important; }
-  ${R} .nt-stats-root:where([data-ntd-stats]) .nt-stats-metric-playtime    { grid-area: r2 / c3s / r2 / c3m; margin-right: 10px !important; }
-  ${R} .nt-stats-root:where([data-ntd-stats]) .nt-stats-metric-rta         { grid-area: r2 / c3m / r2 / c3e; margin-left: 10px !important; }
+  ${R} .nt-stats-root:where([data-ntd-stats]) .nt-stats-metric-playtime    { grid-area: r2 / c3s / r2 / c3e; }
   /* season XP total: small, at the right end of the Career title */
   ${R} .nt-stats-root:where([data-ntd-stats]) .nt-stats-metric-season-xp {
     grid-area: hd / c3m / hd / c3e; justify-self: end; display: flex !important; align-items: baseline; gap: 6px;
@@ -1012,7 +1219,7 @@
   }
   ${R} .nt-stats-root:where([data-ntd-stats]) .nt-stats-metric-season-xp::before { content: 'Season XP'; }
   ${R} .nt-stats-root:where([data-ntd-stats]) .nt-stats-season-progress {
-    grid-area: r3 / c3s / r3 / c3e; min-width: 0; margin: 0 !important; padding: calc(6px * var(--ntd-sf)) 0 0 !important;
+    grid-area: r3 / c3s / cb / c3e; min-width: 0; margin: 0 !important; padding: calc(6px * var(--ntd-sf)) 0 0 !important;
     border: 0 !important; border-radius: 0 !important; align-self: end !important;
   }
   ${R} .nt-stats-root:where([data-ntd-stats]) .season-progress-widget {
@@ -1064,7 +1271,7 @@
     ${R} .nt-stats-root:where([data-ntd-stats]) :is(.nt-stats-metric-last-speed, .nt-stats-metric-avg-speed) .nt-stats-metric-suffix { display: none !important; }
     ${R} .nt-stats-root:where([data-ntd-stats]) .nt-stats-metric-row:has(.nt-stats-metric-avg-speed) .nt-stats-metric:not(.nt-stats-metric-last-speed, .nt-stats-metric-avg-speed) .nt-stats-metric-value { font-size: calc(13px * var(--ntd-sf)) !important; }
     ${R} .nt-stats-root:where([data-ntd-stats]) :is(.nt-stats-metric-last-accuracy, .nt-stats-metric-last-time, .nt-stats-metric-avg-accuracy) { margin-right: 9px !important; }
-    ${R} .nt-stats-root:where([data-ntd-stats]) :is(.nt-stats-metric-total-races, .nt-stats-metric-team-races, .nt-stats-metric-playtime, .nt-stats-metric-rta) .nt-stats-metric-value { font-size: calc(13px * var(--ntd-sf)) !important; }
+    ${R} .nt-stats-root:where([data-ntd-stats]) :is(.nt-stats-metric-total-races, .nt-stats-metric-team-races, .nt-stats-metric-playtime) .nt-stats-metric-value { font-size: calc(13px * var(--ntd-sf)) !important; }
   }
 
   /* ---- all daily challenges done: their column steps aside ---- */
@@ -1081,37 +1288,34 @@
     grid-template-columns: [c2s] calc(var(--ntd-cw3) / 2) [c2m] calc(var(--ntd-cw3) / 2) [c2e]
       var(--ntd-g) [c3s] calc(var(--ntd-cw3) * .56) [c3m] calc(var(--ntd-cw3) * .44) [c3x c3e] !important;
   }
-  /* wider windows: one long, short row. Your racing: last race and average | session and goal.
-     Career: races and team | played and real time | season. Each group sized to fit, the whole row centered.
-     1.0.5: used whenever the window has room for it (about 1150px), however big the race is: the row may reach
+  /* wider windows: one long, short row. Your racing: last race and average | session and real time, goal under them.
+     Career: races and team, played under them | season. (1.0.6: real time moved next to session) Each group sized to fit, the whole row centered.
+     1.0.5: used whenever the window has room for it (about 1210px since 1.0.6), however big the race is: the row may reach
      a little past the race's sides (it has no box, so nothing looks cut). Its text grows with a big race only as
      far as the window has room (--ntd-sfmax, set by the script). */
   ${R}[data-ntd-dcdone]:not([data-ntd-snarrow]) .nt-stats-root[data-ntd-stats] {
     --ntd-sf: clamp(1, var(--ntd-zoom, 1), var(--ntd-sfmax, 1.1));
-    --ntd-smin: calc(1150px + (var(--ntd-sf) - 1) * 1600px);
+    --ntd-smin: calc(1210px + (var(--ntd-sf) - 1) * 1600px);
     --ntd-sg: calc(34px * var(--ntd-sf));
-    grid-template-columns: [c2s] auto [c2m] auto [c2e] var(--ntd-g) [c3s] auto [c3m] auto [c3x] minmax(calc(210px * var(--ntd-sf)), auto) [c3e] !important;
-    grid-template-rows: [hd] var(--ntd-hd) [sp] calc(5px * var(--ntd-sf)) [r1] auto [r2] auto [r3] 0 [cb] 6px [tb] auto !important;
+    grid-template-columns: [c2s] auto [c2m] auto [c2r] auto [c2e] var(--ntd-g) [c3s] auto [c3m] auto [c3x] minmax(calc(210px * var(--ntd-sf)), auto) [c3e] !important;
+    grid-template-rows: [hd] var(--ntd-hd) [sp] calc(5px * var(--ntd-sf)) [r1] auto [r2] auto [r3] 0 [r4] 0 [cb] 6px [tb] auto !important;
   }
   ${R}[data-ntd-dcdone]:not([data-ntd-snarrow]):not([data-ntd-size]) .nt-stats-root[data-ntd-stats] {
     width: auto !important; max-width: none !important; margin-inline: min(0px, calc((100% - var(--ntd-smin)) / 2)) !important;
   }
   ${R}[data-ntd-dcdone]:not([data-ntd-snarrow]) .nt-stats-root:where([data-ntd-stats]) .nt-stats-metric-row:has(.nt-stats-metric-avg-speed) { grid-area: hd / c2s / r3 / c2m; }
-  ${R}[data-ntd-dcdone]:not([data-ntd-snarrow]) .nt-stats-root:where([data-ntd-stats]) :is(.nt-stats-metric-session-races, .nt-race-goal-metric) {
-    margin: 0 0 0 var(--ntd-sg) !important; min-width: calc(135px * var(--ntd-sf)); align-self: center; background-position: 0 100% !important;
+  ${R}[data-ntd-dcdone]:not([data-ntd-snarrow]) .nt-stats-root:where([data-ntd-stats]) :is(.nt-stats-metric-session-races, .nt-stats-metric-rta, .nt-race-goal-metric) {
+    margin: 0 0 0 var(--ntd-sg) !important; min-width: calc(120px * var(--ntd-sf)); align-self: center; background-position: 0 100% !important;
   }
-  ${R}[data-ntd-dcdone]:not([data-ntd-snarrow]) .nt-stats-root:where([data-ntd-stats]) .nt-stats-metric-session-races { grid-area: r1 / c2m / r1 / c2e; }
+  ${R}[data-ntd-dcdone]:not([data-ntd-snarrow]) .nt-stats-root:where([data-ntd-stats]) .nt-stats-metric-session-races { grid-area: r1 / c2m / r1 / c2r; }
+  ${R}[data-ntd-dcdone]:not([data-ntd-snarrow]) .nt-stats-root:where([data-ntd-stats]) .nt-stats-metric-rta           { grid-area: r1 / c2r / r1 / c2e; }
   ${R}[data-ntd-dcdone]:not([data-ntd-snarrow]) .nt-stats-root:where([data-ntd-stats]) .nt-race-goal-metric          { grid-area: r2 / c2m / r2 / c2e; }
-  ${R}[data-ntd-dcdone]:not([data-ntd-snarrow]) .nt-stats-root:where([data-ntd-stats]) :is(.nt-stats-metric-total-races, .nt-stats-metric-team-races) {
-    margin: 0 calc(var(--ntd-sg) / 2) 0 0 !important; min-width: calc(135px * var(--ntd-sf));
-  }
-  ${R}[data-ntd-dcdone]:not([data-ntd-snarrow]) .nt-stats-root:where([data-ntd-stats]) :is(.nt-stats-metric-playtime, .nt-stats-metric-rta) {
-    margin: 0 calc(var(--ntd-sg) / 2) !important; min-width: calc(150px * var(--ntd-sf));
-  }
+  ${R}[data-ntd-dcdone]:not([data-ntd-snarrow]) .nt-stats-root:where([data-ntd-stats]) :is(.nt-stats-metric-total-races, .nt-stats-metric-playtime) { margin: 0 calc(var(--ntd-sg) / 2) 0 0 !important; }
+  ${R}[data-ntd-dcdone]:not([data-ntd-snarrow]) .nt-stats-root:where([data-ntd-stats]) .nt-stats-metric-team-races { margin: 0 calc(var(--ntd-sg) / 2) !important; }
+  ${R}[data-ntd-dcdone]:not([data-ntd-snarrow]) .nt-stats-root:where([data-ntd-stats]) :is(.nt-stats-metric-total-races, .nt-stats-metric-team-races) { min-width: calc(120px * var(--ntd-sf)); }
   ${R}[data-ntd-dcdone]:not([data-ntd-snarrow]) .nt-stats-root:where([data-ntd-stats]) .nt-stats-metric-total-races { grid-area: r1 / c3s / r1 / c3m; }
-  ${R}[data-ntd-dcdone]:not([data-ntd-snarrow]) .nt-stats-root:where([data-ntd-stats]) .nt-stats-metric-team-races  { grid-area: r2 / c3s / r2 / c3m; }
-  ${R}[data-ntd-dcdone]:not([data-ntd-snarrow]) .nt-stats-root:where([data-ntd-stats]) .nt-stats-metric-playtime    { grid-area: r1 / c3m / r1 / c3x; }
-  ${R}[data-ntd-dcdone]:not([data-ntd-snarrow]) .nt-stats-root:where([data-ntd-stats]) .nt-stats-metric-rta         { grid-area: r2 / c3m / r2 / c3x; }
+  ${R}[data-ntd-dcdone]:not([data-ntd-snarrow]) .nt-stats-root:where([data-ntd-stats]) .nt-stats-metric-team-races  { grid-area: r1 / c3m / r1 / c3x; }
+  ${R}[data-ntd-dcdone]:not([data-ntd-snarrow]) .nt-stats-root:where([data-ntd-stats]) .nt-stats-metric-playtime    { grid-area: r2 / c3s / r2 / c3x; }
   ${R}[data-ntd-dcdone]:not([data-ntd-snarrow]) .nt-stats-root:where([data-ntd-stats]) .nt-stats-metric-season-xp   { grid-area: hd / c3x / hd / c3e; }
   ${R}[data-ntd-dcdone]:not([data-ntd-snarrow]) .nt-stats-root:where([data-ntd-stats]) .nt-stats-season-progress {
     grid-area: r1 / c3x / r3 / c3e; align-self: center !important; padding: 0 0 0 calc(var(--ntd-sg) / 2) !important;
@@ -1169,7 +1373,7 @@
 
   /* 1.0.1: the menu. One fixed size on every race size and window size: every row is labeled, nothing is cramped,
      and it only scrolls if the window is shorter than the menu itself. */
-  #ntd-panel { width: 340px; max-width: calc(100vw - 20px); padding: 10px; border-radius: 18px; max-height: calc(100vh - 64px); overflow-y: auto; scrollbar-width: thin;
+  #ntd-panel { width: 352px; max-width: calc(100vw - 20px); padding: 10px; border-radius: 18px; max-height: calc(100vh - 64px); overflow-y: auto; scrollbar-width: thin;
     background: hsl(var(--ntd-h, 230) 30% 7% / .95); border: 1px solid hsl(var(--ntd-h, 230) 40% 80% / .1);
     backdrop-filter: blur(20px) saturate(1.3);
     box-shadow: 0 26px 64px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,255,255,.05);
@@ -1210,12 +1414,14 @@
   #ntd-panel.u-editing .u-swatches button { box-shadow: inset 0 0 0 1px rgba(255,255,255,.2), 0 0 0 1px rgba(255,255,255,.28); }
 
   /* one row per setting: a label on the left, its choices on the right */
-  #ntd-panel .u-row { display: grid; grid-template-columns: 92px minmax(0, 1fr); align-items: center; gap: 10px; min-height: 34px; margin-top: 8px; }
+  #ntd-panel .u-row { display: grid; grid-template-columns: 84px minmax(0, 1fr); align-items: center; gap: 10px; min-height: 34px; margin-top: 8px; }
   #ntd-panel .u-row > span { font-size: 12px; font-weight: 600; color: #aab1c4; white-space: nowrap; }
   #ntd-panel .u-seg { display: flex; gap: 3px; padding: 3px; border-radius: 11px; background: rgba(255,255,255,.045); border: 1px solid rgba(255,255,255,.06); }
-  #ntd-panel .u-seg button { all: unset; flex: 1 1 0; min-width: 0; text-align: center; padding: 7px 2px; border-radius: 8px; cursor: pointer; white-space: nowrap;
+  #ntd-panel .u-seg button { all: unset; flex: 1 1 0; min-width: 0; text-align: center; padding: 7px 5px; border-radius: 8px; cursor: pointer; white-space: nowrap;
     font-weight: 600; font-size: 12px; color: #a7aec2; transition: background .15s, color .15s; }
   #ntd-panel .u-seg button:hover { color: #fff; background: rgba(255,255,255,.06); }
+  #ntd-panel .u-seg button { overflow: hidden; text-overflow: ellipsis; }   /* 1.0.6: never spills out of its button */
+  @media (max-width: 380px) { #ntd-panel .u-row { grid-template-columns: 70px minmax(0, 1fr); gap: 6px; } #nt-dark-ui #ntd-panel .u-seg button { padding-inline: 2px; font-size: 11px; } }
   #ntd-panel .u-seg button.u-on { color: #fff; background: var(--ntd-swatch, #7c5cff); box-shadow: 0 2px 10px rgba(0,0,0,.35), inset 0 0 0 1px rgba(255,255,255,.15); }
   /* skip colors: a button plus a one-line hint in the same row, so the menu never grows */
   #ntd-panel .u-skiprow { display: flex; align-items: center; gap: 10px; min-width: 0; }
@@ -1238,6 +1444,21 @@
   #ntd-panel .u-power[aria-pressed="true"] .u-sw { background: var(--ntd-swatch, #7c5cff); }
   #ntd-panel .u-power[aria-pressed="true"] .u-sw::after { transform: translateX(16px); }
   #ntd-panel .u-power small { font-weight: 500; color: #7f879c; }
+
+  /* 1.0.6: tracks you can hide in Mod Suite's Track Selector (styled like Mod Suite's own rows) */
+  .ntcfg-track-option.ntd-tm-hide { display: none !important; }
+  .ntcfg-track-popover-items.ntd-tm-editing .ntcfg-track-option-indicator { display: none !important; }
+  .ntcfg-track-popover-items.ntd-tm-editing .ntcfg-track-option::after { content: ""; flex: none; width: 26px; height: 15px; border-radius: 999px;
+    background: radial-gradient(circle at 18.5px 50%, #fff 5px, transparent 5.6px), hsl(150 55% 40%); }
+  .ntcfg-track-popover-items.ntd-tm-editing .ntcfg-track-option.ntd-tm-off::after { background: radial-gradient(circle at 7.5px 50%, #fff 5px, transparent 5.6px), rgba(255, 255, 255, .2); }
+  .ntcfg-track-popover-items.ntd-tm-editing .ntcfg-track-option.ntd-tm-off .ntcfg-track-option-name { opacity: .42; }
+  .ntd-tm-foot { display: flex; align-items: center; gap: 8px; padding: 1px 0 3px; }
+  .ntd-tm-hint { display: none; flex: 1 1 auto; min-width: 0; padding-left: 4px; font-size: 10.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: rgba(231, 238, 248, .55); }
+  .ntd-tm-foot.u-on .ntd-tm-hint { display: block; }
+  .ntd-tm-edit { appearance: none; flex: 1 1 auto; margin: 0; border: 0; border-radius: 4px; padding: 6px 4px; cursor: pointer; font: inherit; font-size: 11.5px; font-weight: 600;
+    text-align: left; white-space: nowrap; color: rgba(231, 238, 248, .62); background: transparent; }
+  .ntd-tm-edit:hover, .ntd-tm-edit:focus-visible { color: #E7EEF8; background: rgba(255, 255, 255, .05); outline: none; }
+  .ntd-tm-foot.u-on .ntd-tm-edit { flex: none; padding: 6px 10px; text-align: center; color: #63F2A6; background: rgba(99, 242, 166, .1); }
   #ntd-panel .u-support { all: unset; box-sizing: border-box; display: inline-flex; align-items: center; gap: 7px; height: 36px; padding: 0 16px;
     border-radius: 999px; cursor: pointer; white-space: nowrap; text-decoration: none;
     font-size: 13px; font-weight: 800; color: #fff; letter-spacing: .01em;
@@ -2164,7 +2385,7 @@
   function extrasTick() {
     const track = active ? document.querySelector('.racev3-track') : null;
     // the Winter Night track has its lights built in; the overlay is for Nitro Type's own tracks
-    const want = lightsOn && !!track && !(trackData && trackMode === 'winter');
+    const want = lightsOn && !!track && !(tracksHere() && trackMode === 'winter');
     const lt = track && track.querySelector(':scope > .ntd-lights');
     if (want && !lt) track.appendChild(buildLights());
     else if (!want && lt) lt.remove();
@@ -2270,7 +2491,7 @@
       if (st.hasAttribute('data-ntd-stats')) {
         const longRow = de.hasAttribute('data-ntd-dcdone') && !de.hasAttribute('data-ntd-snarrow');
         const sf = Math.max(1, Math.min(z, parseFloat(de.style.getPropertyValue('--ntd-sfmax')) || 1.1));
-        sw = Math.min(W - 24, Math.max(sw, longRow ? 1150 + (sf - 1) * 1600 : 1000));
+        sw = Math.min(W - 24, Math.max(sw, longRow ? 1210 + (sf - 1) * 1600 : 1000));
       }
       const sl = (W - sw) / 2, sr = sl + sw;
       for (const b of [btn, document.querySelector('.ntcfg-open-btn')]) {
@@ -2349,7 +2570,7 @@
   let skip = new Set();
   try { skip = new Set((JSON.parse(read(KEY_SKIP, '[]')) || []).filter((k) => ACCENTS.some((a) => a.k === k))); } catch (e) {}
   if (skip.size >= ACCENTS.length) skip.clear();
-  const BLENDS = ['0', '0.4', '0.7', '1'];
+  const BLENDS = ['0', '0.7', '1'];   // 1.0.6: Off, Soft, Strong (the old Soft, 0.4, now shows as Soft = the default 0.7)
   let sizeMode = SIZES.includes(read(KEY_SIZE, 'fit')) ? read(KEY_SIZE, 'fit') : 'fit';
   // v15.1: Daily Challenges can hide themselves once every one is done, until the new ones arrive (9 pm Pacific)
   const KEY_DC = 'nt-dark-dc';
@@ -2384,10 +2605,10 @@
     const sz = Math.min(1, (de.clientWidth - 24) / 1000);
     const szv = sz > 0.3 && sz < 0.995 ? sz.toFixed(3) : '';
     if (de.style.getPropertyValue('--ntd-szoom') !== szv) { if (szv) de.style.setProperty('--ntd-szoom', szv); else de.style.removeProperty('--ntd-szoom'); }
-    const avail = de.clientWidth - 24;          // the long row needs 1150px, with a little room at the window's sides
-    const narrow = avail < 1150;
+    const avail = de.clientWidth - 24;          // the long row needs 1210px (1.0.6), with a little room at the window's sides
+    const narrow = avail < 1210;
     if (narrow !== de.hasAttribute('data-ntd-snarrow')) { if (narrow) de.setAttribute('data-ntd-snarrow', ''); else de.removeAttribute('data-ntd-snarrow'); }
-    const cap = narrow ? 1.1 : Math.min(1.1, 1 + (avail - 1150) / 1600);
+    const cap = narrow ? 1.1 : Math.min(1.1, 1 + (avail - 1210) / 1600);
     const capv = cap < 1.099 ? cap.toFixed(3) : '';
     if (de.style.getPropertyValue('--ntd-sfmax') !== capv) { if (capv) de.style.setProperty('--ntd-sfmax', capv); else de.style.removeProperty('--ntd-sfmax'); }
   }
@@ -2585,13 +2806,85 @@
   function toggleXtra(which) {
     if (which === 'snow') { snowfallOn = !snowfallOn; write(KEY_SNOWFALL, snowfallOn ? '1' : '0'); }
     else { lightsOn = !lightsOn; write(KEY_LIGHTS, lightsOn ? '1' : '0'); }
-    trackChanged = !!trackData; applyTrackMode();
+    trackChanged = !!tracksHere(); applyTrackMode();
     applyAttrs();
   }
   function setTrack(v) {
     trackMode = v === 'original' ? 'original' : 'winter'; write(KEY_TRACK, trackMode);
-    trackChanged = !!trackData; applyTrackMode();
+    trackChanged = !!tracksHere(); applyTrackMode();
     applyAttrs();
+  }
+
+  // 1.0.6: tracks you never pick can be hidden from Mod Suite's Track Selector (its "Track" button above the race).
+  // Mod Suite rebuilds that list every time it opens, so the hiding is put back each time. Hiding only tidies the list;
+  // it changes no races. Winter Night is only in this menu, and while it is on it is the track whatever is picked there.
+  const KEY_TRACKHIDE = 'nt-dark-trackhide';
+  let trackHide = new Set();
+  try { const a = JSON.parse(read(KEY_TRACKHIDE, '[]')); if (Array.isArray(a)) trackHide = new Set(a.filter((x) => typeof x === 'string').slice(0, 80)); } catch (e) {}
+  let tmEdit = false, tmList = null, tmObs = null;
+  const tmName = (o) => ((o.querySelector('.ntcfg-track-option-name') || o).textContent || '').trim();
+  function trackMenuTick() {
+    const pop = document.getElementById('ntcfg-track-header-popover');
+    const list = pop && pop.querySelector('.ntcfg-track-popover-items');
+    if (list !== tmList) {
+      if (tmObs) { tmObs.disconnect(); tmObs = null; }
+      tmList = list; tmEdit = false;
+      if (list && typeof MutationObserver === 'function') {
+        tmObs = new MutationObserver(trackMenuFill);
+        tmObs.observe(list, { childList: true });
+      }
+      if (pop && !pop.hasAttribute('data-ntd-bound')) { pop.setAttribute('data-ntd-bound', ''); pop.addEventListener('click', trackMenuClick, true); }
+    }
+    if (list) trackMenuFill();
+  }
+  function trackMenuFill() {
+    const list = tmList;
+    if (!list || !list.isConnected) return;
+    const pop = list.closest('.ntcfg-track-popover'), box = list.parentElement;
+    let foot = box && box.querySelector('.ntd-tm-foot');
+    if (!(active && SUPPORTED)) {        // Nightshift off: Mod Suite's list exactly as Mod Suite made it
+      if (foot) foot.remove();
+      list.classList.remove('ntd-tm-editing');
+      list.querySelectorAll('.ntd-tm-hide, .ntd-tm-off').forEach((o) => o.classList.remove('ntd-tm-hide', 'ntd-tm-off'));
+      return;
+    }
+    if (pop && pop.hidden) tmEdit = false;
+    let hiddenCount = 0;
+    for (const o of list.querySelectorAll('.ntcfg-track-option')) {
+      const hidden = trackHide.has(tmName(o));
+      if (hidden) hiddenCount++;
+      o.classList.toggle('ntd-tm-off', hidden);
+      o.classList.toggle('ntd-tm-hide', hidden && !tmEdit && !o.classList.contains('is-selected'));   // the track picked there always stays in sight
+      if (tmEdit) o.title = hidden ? 'Hidden from this list. Click to show it.' : 'Click to hide it from this list.';
+      else if (o.hasAttribute('title')) o.removeAttribute('title');
+    }
+    list.classList.toggle('ntd-tm-editing', tmEdit);
+    if (box && !foot) {
+      foot = document.createElement('div');
+      foot.className = 'ntd-tm-foot';
+      foot.innerHTML = '<span class="ntd-tm-hint">Click a track to hide it</span><button type="button" class="ntd-tm-edit"></button>';
+      box.insertBefore(foot, list.nextSibling);
+    }
+    if (foot) {
+      foot.classList.toggle('u-on', tmEdit);
+      const b = foot.querySelector('.ntd-tm-edit');
+      const txt = tmEdit ? 'Done' : hiddenCount ? `Hidden tracks: ${hiddenCount} · Edit` : 'Hide tracks…';
+      if (b && b.textContent !== txt) b.textContent = txt;
+    }
+  }
+  function trackMenuClick(e) {
+    if (!(active && SUPPORTED) || !tmList) return;
+    const t = e.target && e.target.closest ? e.target : null;
+    if (!t) return;
+    if (t.closest('.ntd-tm-edit')) { e.preventDefault(); e.stopPropagation(); tmEdit = !tmEdit; trackMenuFill(); return; }
+    if (!tmEdit) return;                 // picking a track: Mod Suite's own click, as usual
+    const o = t.closest('.ntcfg-track-option');
+    if (!o || !tmList.contains(o)) return;
+    e.preventDefault(); e.stopPropagation();
+    const name = tmName(o);
+    if (trackHide.has(name)) trackHide.delete(name); else trackHide.add(name);
+    write(KEY_TRACKHIDE, JSON.stringify([...trackHide]));
+    trackMenuFill();
   }
   // Automatic color change: to a random different gradient (never a skipped one).
   // The timer only switches colors when you are not mid-passage (before typing starts, or between races);
@@ -2691,10 +2984,10 @@
         </div>
         <div class="u-sec u-race">
           <div class="u-h">Race</div>
-          <div class="u-row"><span>Track</span><div class="u-seg" data-g="track" title="Takes effect next race"><button type="button" data-v="winter">Winter Night</button><button type="button" data-v="original">Original</button></div></div>
+          <div class="u-row"><span>Track</span><div class="u-seg" data-g="track" title="Takes effect next race. While Winter Night is on, it is the track even if Mod Suite's Track Selector picks another."><button type="button" data-v="winter">Winter Night</button><button type="button" data-v="original">Original</button></div></div>
           <div class="u-row"><span>Extras</span><div class="u-seg" data-g="xtra"><button type="button" data-v="snow" title="Snowfall instead of rain">❄ Snowfall</button><button type="button" data-v="lights" title="String lights along the track">✨ Lights</button></div></div>
           <div class="u-row"><span>Race size</span><div class="u-seg" data-g="size" title="How big the race is shown"><button type="button" data-v="normal">Normal</button><button type="button" data-v="fit" title="Fills your window">Fit</button><button type="button" data-v="wide" title="Fills the width">Wide</button></div></div>
-          <div class="u-row"><span>Soft edges</span><div class="u-seg" data-g="blend" title="How softly the race blends into the page"><button type="button" data-v="0">Off</button><button type="button" data-v="0.4">Soft</button><button type="button" data-v="0.7">Medium</button><button type="button" data-v="1">Strong</button></div></div>
+          <div class="u-row"><span>Soft edges</span><div class="u-seg" data-g="blend" title="How softly the race blends into the page"><button type="button" data-v="0">Off</button><button type="button" data-v="0.7">Soft</button><button type="button" data-v="1">Strong</button></div></div>
           <div class="u-row"><span>Challenges</span><div class="u-seg" data-g="dc" title="New daily challenges arrive at 9 pm Pacific"><button type="button" data-v="hide">Hide when done</button><button type="button" data-v="show">Always show</button></div></div>
         </div>
         <div class="u-foot">
@@ -2731,7 +3024,7 @@
     });
 
     ensureSvg();
-    setInterval(() => { paintGradient(false); nitroTick(); artTick(); keepUi(); rotationTick(); extrasTick(); placePanel(); statsTag(); }, 450);
+    setInterval(() => { paintGradient(false); nitroTick(); artTick(); keepUi(); rotationTick(); extrasTick(); placePanel(); statsTag(); trackMenuTick(); }, 450);
     // a window resize applies at once, then once more as the stats settle into their new layout
     window.addEventListener('resize', () => { sizeForceUntil = Date.now() + 900; sizeTick(); setTimeout(sizeTick, 150); setTimeout(sizeTick, 500); });
     requestAnimationFrame(fadeFrame);
