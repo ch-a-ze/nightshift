@@ -31,7 +31,8 @@ screen, and nothing else.
 
 Updates install themselves: Tampermonkey checks for a new version about once a day.
 
-Found a problem? **[Open an issue](https://github.com/ch-a-ze/nightshift/issues)** here on GitHub, with a screenshot if you can.
+Found a problem, or have an idea for the theme? Add the creator on Discord, **chaze059**, and send a message. You can also
+**[open an issue](https://github.com/ch-a-ze/nightshift/issues)** here on GitHub. Add a screenshot if you can.
 
 ## Screenshots
 
@@ -68,7 +69,7 @@ The Race settings only appear on the race page. Colors and on/off work on every 
 - **nitrotype.shop.** Nightshift runs alongside it.
 
 If Nitro Type or one of these tools changes and something looks off, turn Nightshift off with the switch at the bottom of its menu, or Alt + D. Then
-please [open an issue](https://github.com/ch-a-ze/nightshift/issues) so it can be fixed.
+please message **chaze059** on Discord or [open an issue](https://github.com/ch-a-ze/nightshift/issues) so it can be fixed.
 
 ## Good to know
 
