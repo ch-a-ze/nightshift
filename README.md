@@ -9,10 +9,12 @@ screen, and nothing else.
 
 ## What you get
 
-- **18 gradient colors.** Pick one, or let Nightshift switch colors on its own every 5, 10 or 30 minutes. You can
-  leave colors out of the rotation.
-- **Winter Night track.** Nightshift's own snowy track, with real snowfall and optional string lights. You can switch
-  back to the game's original tracks at any time.
+- **18 gradient colors, or your own.** Pick one, mix your own from any two colors, or let Nightshift switch colors by
+  itself every 5, 10 or 30 minutes. You can leave out any color you don't like.
+- **Winter Night track.** Nightshift's own snowy track, with lit cabins, a frozen pond and a pine forest along the road.
+  Snowfall and string lights are optional, and the lights can match your color. You can switch back to the game's
+  original tracks at any time.
+- **Text the way you like it.** Bigger letters, a line or underline cursor, and a highlight for the word you're on.
 - **A race that fits your screen.** The race grows to fill your window (Fit) or its width (Wide), or keeps its normal
   size. It opens at the right size every race, with no jumping around.
 - **Soft edges.** The race blends into the page behind it instead of ending in a hard line.
@@ -36,10 +38,13 @@ Found a problem, or have an idea for the theme? Add the creator on Discord, **ch
 
 ## Screenshots
 
-| | |
-|---|---|
-| ![A race in the Aurora color, with Mod Suite's stats laid out underneath](screenshots/race-and-stats.jpg) | ![The Nightshift menu](screenshots/menu.jpg) |
-| **Aurora**, with Mod Suite's stats in three columns under the race | The menu: colors, Auto-change, and race settings |
+![A race on Winter Night in the Aurora color](screenshots/winter-night.jpg)
+
+The menu has three tabs: Color, Text and Race.
+
+![The three tabs of the Nightshift menu](screenshots/menu.jpg)
+
+Mod Suite's stats, laid out in three columns under the race:
 
 ![Mod Suite's stats in three columns](screenshots/stats-panel.jpg)
 
@@ -47,21 +52,32 @@ Found a problem, or have an idea for the theme? Add the creator on Discord, **ch
 
 Click **Theme** in the bottom-right corner of any Nitro Type page.
 
-| Control | What it does |
+| Color | |
 |---|---|
-| Next color › | Skips to the next color. |
-| Color dots | Pick your color. |
-| Auto-change | Changes the color on its own every 5, 10 or 30 minutes. |
-| Skip colors | Tap **Choose**, then tap the colors you want Auto-change to leave out. Tap **Done** when you're finished. |
-| Track | Winter Night or the game's original tracks (takes effect next race). |
-| Extras | Snowfall and string lights. |
+| One color | Pick a color and keep it. Point at a color to try it first. |
+| Auto-change | Changes the color by itself every 5, 10 or 30 minutes. Tap a color to leave it out. |
+| Your own | Mix your own from any two colors. It stays until you change it. |
+| Next color › | Skips to the next color. With your own color, it's **Surprise me**: two colors picked at random. |
+
+| Text | |
+|---|---|
+| Size | Normal, Large or Larger. |
+| Cursor | Block, Line or Underline. |
+| Current word | Puts a soft highlight behind the word you're on. |
+
+| Race | |
+|---|---|
+| Track | Winter Night or the game's original tracks. |
+| Snowfall | Snow instead of rain. |
+| Lights | String lights along the road: off, the classic colors, or your color. |
 | Race size | Normal, Fit (fills your window) or Wide (fills the width). |
 | Soft edges | How softly the race blends into the page. |
 | Challenges | Hide daily challenges once they're all done, or always show them. |
-| Nightshift on / off | Turns Nightshift on or off (shortcut: **Alt + D**). When it's off, Nitro Type looks exactly like it normally does. |
-| ♥ Support | Opens the creator's racer page, if you'd like to send a tip. |
 
-The Race settings only appear on the race page. Colors and on/off work on every page.
+At the bottom of every tab, **Nightshift on / off** turns Nightshift on or off (shortcut: **Alt + D**). When it's off, Nitro
+Type looks exactly like it normally does. **♥ Support** opens the creator's racer page, if you'd like to send a tip.
+
+The menu is on every Nitro Type page.
 
 ## Works with
 
@@ -74,7 +90,7 @@ please message **chaze059** on Discord or [open an issue](https://github.com/ch-
 ## Good to know
 
 - The first race in a new window size settles its size once, and after that every race opens at the right size.
-- Changing the track takes effect on the next race, because the game loads tracks when a race starts.
+- Changes to the track, snowfall or lights start with your next race, because the game loads the track when a race starts.
 - Nightshift never types for you, never changes races or scores, and doesn't collect or send any data. Your settings
   are stored only in your own browser.
 
