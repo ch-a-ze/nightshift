@@ -7,7 +7,7 @@
 // @license      Copyright speedyspeedster724
 // @contributionURL https://www.nitrotype.com/racer/speedyspeedster724
 // @homepageURL  https://github.com/ch-a-ze/nightshift
-// @supportURL   https://discord.gg/DATsHqbvjM
+// @supportURL   https://github.com/ch-a-ze/nightshift/issues
 // @updateURL    https://raw.githubusercontent.com/ch-a-ze/nightshift/main/nightshift.user.js
 // @downloadURL  https://raw.githubusercontent.com/ch-a-ze/nightshift/main/nightshift.user.js
 // @match        https://www.nitrotype.com/*
