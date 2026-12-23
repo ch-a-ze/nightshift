@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Nightshift — dark theme for Nitro Type
 // @namespace    nightshift-nitrotype
-// @version      1.0.7
+// @version      1.0.8
 // @description  A soft dark theme for Nitro Type: 18 gradient colors that can change on their own, a Winter Night track with snowfall, a race that fills your screen, and a clean stats layout for Mod Suite. Fan-made; not affiliated with Nitro Type.
 // @author       speedyspeedster724
 // @license      Copyright speedyspeedster724
@@ -309,8 +309,51 @@
       Object.defineProperty(P, IMG_SYM, { value: true });
     } catch (e) {}
   }
+  // 1.0.8: frame rate. Nitro Type draws its race (and other animations, like the car on the garage page) on every
+  // screen refresh: 120 times a second on a 120 Hz screen, even when little changes. The game can already draw only every
+  // Nth refresh (it does that by itself on slow computers); Nightshift sets that to match the frame rate in the menu.
+  // Motion keeps its real speed: the game moves things by the time that has passed, not by the frame.
+  const KEY_FPS = 'nt-dark-fps', KEY_HZ = 'nt-dark-hz';     // 'max' | '60' (default) | '30';  the screen's refresh rate
+  const VIEW_SYM = Symbol.for('nightshift.view');
+  const fpsStep = () => {
+    if (!SUPPORTED || lsGet(KEY_ON, '1') === '0') return 1;       // Nightshift off: the game exactly as it is
+    const fps = lsGet(KEY_FPS, '60'), hz = +lsGet(KEY_HZ, '60') || 60;
+    return fps === 'max' ? 1 : Math.max(1, Math.min(8, Math.round(hz / (+fps || 60))));
+  };
+  let drawEvery = fpsStep();
+  window.addEventListener('storage', (e) => { if (!e.key || /^nt-dark-(fps|hz|on)$/.test(e.key)) drawEvery = fpsStep(); });
+  function tuneView(v, w) {
+    try {
+      if (!v || typeof v !== 'object' || v[VIEW_SYM] || !('animationRate' in v)) return;
+      // the race checks this itself on every refresh (and keeps moving things on the ones it doesn't draw)
+      let own = +v.animationRate || 1;      // what the game itself asks for (it slows down on slow computers): the larger wins
+      Object.defineProperty(v, 'animationRate', { configurable: true, enumerable: true, get: () => Math.max(own, drawEvery), set: (x) => { own = +x || 1; } });
+      // the other views (the car on the garage page, previews in the shop...) draw on every refresh regardless: they
+      // skip refreshes here instead. Their motion is timed, so it only gets a little less smooth, never slower.
+      const auto = v._autoRender;
+      if (typeof auto === 'function') {
+        let n = 0;
+        v._autoRender = function () {
+          if (drawEvery > 1 && !v.track && ++n % drawEvery) { w.cancelAnimationFrame(v._nextFrame); v._nextFrame = w.requestAnimationFrame(v._autoRender); return undefined; }
+          return auto.apply(this, arguments);
+        };
+      }
+      Object.defineProperty(v, VIEW_SYM, { value: true });
+    } catch (e) {}
+  }
+  // every animated view announces itself as window.RENDERER when it starts; that is where it is tuned
+  function hookRenderer(w) {
+    try {
+      if (Object.prototype.hasOwnProperty.call(w, VIEW_SYM)) return;
+      let cur = w.RENDERER;
+      Object.defineProperty(w, 'RENDERER', { configurable: true, enumerable: true, get: () => cur, set: (v) => { cur = v; tuneView(v, w); } });
+      Object.defineProperty(w, VIEW_SYM, { value: true });
+      if (cur) tuneView(cur, w);
+    } catch (e) {}
+  }
   hookImages(window);
   hookParse(window);
+  hookRenderer(window);
   if (!lateAdopt()) {
     // keep looking for a little while, in case another script stands between the game and the step above
     let tries = 0;
@@ -330,6 +373,7 @@
       if (!SUPPORTED || !w || w.location.href !== 'about:blank') return;   // only the blank starting page
       hookImages(w);
       hookParse(w);
+      hookRenderer(w);
     } catch (e) {}
   }
   function reframe(fw) {
@@ -405,13 +449,18 @@
       if (!st || st.M || st.late) continue;
       hookImages(w);
       hookParse(w);
+      hookRenderer(w);
       const M = findManifest(w, st);
       if (!M) continue;
       if (trackPicked(w)) { st.late = true; raceMissed(w); continue; }
       adoptTracks(w, M);
     }
   }
-  if (window.top === window) setInterval(guardRaceFrames, 40);
+  if (window.top === window) {
+    // 1.0.8: a quick watch (every 40 ms) only on the race page, where race frames come and go; elsewhere a slow one
+    const guardLoop = () => { guardRaceFrames(); setTimeout(guardLoop, /^\/race(\/|$)/.test(location.pathname) ? 40 : 500); };
+    guardLoop();
+  }
 
   const KEY_ACCENT = 'nt-dark-accent';
   const KEY_ROTATE = 'nt-dark-rotate';         // 'off' (default) | '5' | '10' | '30' (minutes)
@@ -693,10 +742,9 @@
 
   /* ---- Sticker bubbles: one uniform dark glass, tail removed so there is no seam ---- */
   ${R} [data-ntd-bg="bubble"] {
-    background: color-mix(in srgb, var(--ntd-bg) 58%, transparent) !important; background-image: none !important;
+    background: color-mix(in srgb, var(--ntd-bg) 82%, transparent) !important; background-image: none !important;
     border: 1px solid var(--ntd-line) !important; border-radius: 16px !important;
     box-shadow: var(--ntd-shadow-lg) !important; filter: none !important;
-    backdrop-filter: blur(10px) saturate(1.1);
   }
   ${R} [data-ntd-bg="bubble"]::before, ${R} [data-ntd-bg="bubble"]::after { display: none !important; }
   ${R} [data-ntd-gone] { display: none !important; }
@@ -782,10 +830,10 @@
   /* the buttons above the track (SFX, Music, Radio, Widescreen, Track...) each get their own glass pill */
   ${R} .race-header-controls::after { background: none !important; }
   ${R} .race-header-controls--option:not(:empty) {
-    background: color-mix(in srgb, var(--ntd-panel) 78%, transparent) !important; background-image: none !important;
+    background: color-mix(in srgb, var(--ntd-panel) 90%, transparent) !important; background-image: none !important;
     border: 1px solid var(--ntd-line) !important; border-radius: 999px !important;
     box-shadow: 0 4px 14px rgba(0,0,0,.3), inset 0 1px 0 rgba(255,255,255,.06) !important;
-    backdrop-filter: blur(10px) saturate(1.2); padding-left: 10px !important; padding-right: 10px !important;
+    padding-left: 10px !important; padding-right: 10px !important;      /* 1.0.8: no blur behind them (it was redone on every frame of the race) */
     color: var(--ntd-text) !important; transition: border-color .15s, background .15s;
   }
   ${R} .race-header-controls--option:not(:empty):hover { border-color: color-mix(in srgb, var(--ntd-accent) 60%, transparent) !important; }
@@ -798,10 +846,10 @@
      radio half no longer shows its own square box. Mod Suite's music player controls sit inside the same pill. */
   ${R} .race-header-controls--music {
     display: flex !important; align-items: center; overflow: visible;
-    background: color-mix(in srgb, var(--ntd-panel) 78%, transparent) !important; background-image: none !important;
+    background: color-mix(in srgb, var(--ntd-panel) 90%, transparent) !important; background-image: none !important;
     border: 1px solid var(--ntd-line) !important; border-radius: 999px !important;
     box-shadow: 0 4px 14px rgba(0,0,0,.3), inset 0 1px 0 rgba(255,255,255,.06) !important;
-    backdrop-filter: blur(10px) saturate(1.2); transition: border-color .15s;
+    transition: border-color .15s;
   }
   ${R} .race-header-controls--music:hover { border-color: color-mix(in srgb, var(--ntd-accent) 60%, transparent) !important; }
   ${R} .race-header-controls--music > .race-header-controls--option,
@@ -1188,7 +1236,6 @@
      and it only scrolls if the window is shorter than the menu itself. */
   #ntd-panel { width: 352px; max-width: calc(100vw - 20px); padding: 10px; border-radius: 18px; max-height: calc(100vh - 64px); overflow-y: auto; scrollbar-width: thin;
     background: hsl(var(--ntd-h, 230) 30% 7% / .95); border: 1px solid hsl(var(--ntd-h, 230) 40% 80% / .1);
-    backdrop-filter: blur(20px) saturate(1.3);
     box-shadow: 0 26px 64px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,255,255,.05);
     font-size: 12px; line-height: 1.3;
     opacity: 0; visibility: hidden; pointer-events: none; transform: translateY(10px) scale(.98); transform-origin: 100% 100%;
@@ -1206,7 +1253,7 @@
   #ntd-panel .u-pill { all: unset; flex: none; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
     height: 32px; padding: 0 12px; border-radius: 999px; cursor: pointer; white-space: nowrap;
     font-size: 12px; font-weight: 700; color: #fff; text-decoration: none;
-    background: rgba(0,0,0,.32); border: 1px solid rgba(255,255,255,.24); backdrop-filter: blur(6px);
+    background: rgba(0,0,0,.34); border: 1px solid rgba(255,255,255,.24);
     transition: background .15s, transform .15s, box-shadow .15s; }
   #ntd-panel .u-pill:hover { background: rgba(0,0,0,.5); transform: translateY(-1px); }
 
@@ -1218,7 +1265,7 @@
   #ntd-panel .u-tabs button::after { content: ""; position: absolute; left: 18%; right: 18%; bottom: -1px; height: 2px; border-radius: 2px; background: var(--ntd-swatch, #7c5cff); opacity: 0; transform: scaleX(.5); transition: opacity .15s, transform .18s; }
   #ntd-panel .u-tabs button.u-on { color: #fff; }
   #ntd-panel .u-tabs button.u-on::after { opacity: 1; transform: none; }
-  #ntd-panel .u-pane { display: none; box-sizing: border-box; height: 318px; padding: 12px 4px 0; }
+  #ntd-panel .u-pane { display: none; box-sizing: border-box; height: 350px; padding: 12px 4px 0; }
   #ntd-panel[data-tab="color"] .u-pane[data-tab="color"], #ntd-panel[data-tab="text"] .u-pane[data-tab="text"], #ntd-panel[data-tab="race"] .u-pane[data-tab="race"] { display: block; }
   #ntd-panel :is(button, a, .u-hue):focus-visible { outline: 2px solid rgba(255,255,255,.75); outline-offset: 1px; }
 
@@ -1265,10 +1312,10 @@
   #ntd-panel[data-word]:not([data-cursor="line"]):not([data-cursor="under"]) .u-smp s.c { background: var(--ntd-lcb, #7c5cff); border-radius: 4px; }
 
   /* 1.0.7: pick a track from its picture */
-  #ntd-panel .u-tracks { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 0 1px 10px; }
+  #ntd-panel .u-tracks { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 0 1px 8px; }
   #ntd-panel .u-tracks button { all: unset; cursor: pointer; text-align: center; font-size: 12px; font-weight: 600; color: #a7aec2; border-radius: 11px; transition: color .15s; }
   #ntd-panel .u-tracks button:hover { color: #fff; }
-  #ntd-panel .u-tracks i { display: block; height: 58px; margin-bottom: 6px; border-radius: 10px; background: #1c2130 center / cover no-repeat; box-shadow: inset 0 0 0 1px rgba(255,255,255,.12); opacity: .72; transition: opacity .15s, box-shadow .15s; }
+  #ntd-panel .u-tracks i { display: block; height: 46px; margin-bottom: 6px; border-radius: 10px; background: #1c2130 center / cover no-repeat; box-shadow: inset 0 0 0 1px rgba(255,255,255,.12); opacity: .72; transition: opacity .15s, box-shadow .15s; }
   #ntd-panel .u-tracks button:hover i { opacity: 1; }
   #ntd-panel .u-tracks button.u-on { color: #fff; }
   #ntd-panel .u-tracks button.u-on i { opacity: 1; box-shadow: 0 0 0 2px #0d101a, 0 0 0 4px #fff; }
@@ -2333,8 +2380,7 @@
     });
     return best;
   }
-  function fadeFrame(now) {
-    requestAnimationFrame(fadeFrame);
+  function fadeFrame(now) {       // 1.0.8: runs on a timer (and on resize), so a still page lets the computer rest
     if (now - fadeAt < 40) return;
     fadeAt = now;
     stickerTick();
@@ -2617,7 +2663,7 @@
       const cm = colorMode(), on = (g, v) => panel.querySelectorAll(`[data-g="${g}"] button`).forEach((b) => b.classList.toggle('u-on', b.dataset.v === v));
       panel.dataset.tab = tab; panel.dataset.cmode = cm; panel.dataset.text = textSize; panel.dataset.cursor = cursorStyle; panel.toggleAttribute('data-word', wordOn);
       on('tab', tab); on('cmode', cm); on('text', textSize); on('cursor', cursorStyle); on('word', wordOn ? '1' : '0');
-      on('idea', ownH.join()); on('snow', snowfallOn ? '1' : '0'); on('lights', !lightsOn ? 'off' : lightsMatch ? 'match' : 'classic');
+      on('fps', ['max', '60', '30'].includes(read(KEY_FPS, '60')) ? read(KEY_FPS, '60') : '60'); on('idea', ownH.join()); on('snow', snowfallOn ? '1' : '0'); on('lights', !lightsOn ? 'off' : lightsMatch ? 'match' : 'classic');
       paintSample(sp); placeHues();
       panel.querySelectorAll('[data-g="accent"] button').forEach((b) => {
         b.classList.toggle('u-on', b.dataset.v === accentK);
@@ -2802,6 +2848,7 @@
     snowfallOn = v === '1'; write(KEY_SNOWFALL, snowfallOn ? '1' : '0');
     trackChanged = !!tracksHere(); applyTrackMode(); applyAttrs();
   }
+  function setFps(v) { write(KEY_FPS, ['max', '60', '30'].includes(v) ? v : '60'); drawEvery = fpsStep(); applyAttrs(); }
   function setLights(v) {
     lightsOn = v !== 'off'; write(KEY_LIGHTS, lightsOn ? '1' : '0');
     if (lightsOn) { lightsMatch = v === 'match'; write(KEY_LIGHTRGB, lightsMatch ? '-' : ''); lightTints(); }
@@ -2930,6 +2977,7 @@
   function toggle() {
     themeOn = !themeOn;
     write(KEY_ON, themeOn ? '1' : '0');
+    drawEvery = fpsStep();
     applyTrackMode();          // the track follows from the next race
     sync();
     if (!themeOn) {            // undo the page-level changes right away
@@ -3002,6 +3050,7 @@
           <div class="u-row"><span>Snowfall</span><div class="u-seg" data-g="snow"><button type="button" data-v="0">Off</button><button type="button" data-v="1" title="Snow instead of rain">On</button></div></div>
           <div class="u-row"><span>Lights</span><div class="u-seg" data-g="lights" title="String lights along the road"><button type="button" data-v="off">Off</button><button type="button" data-v="classic">Classic</button><button type="button" data-v="match">My color</button></div></div>
           <div class="u-row"><span>Race size</span><div class="u-seg" data-g="size" title="How big the race is shown"><button type="button" data-v="normal">Normal</button><button type="button" data-v="fit" title="Fills your window">Fit</button><button type="button" data-v="wide" title="Fills the width">Wide</button></div></div>
+          <div class="u-row"><span>Frame rate</span><div class="u-seg" data-g="fps" title="How often Nitro Type redraws its animations. Lower uses less battery and keeps your computer cooler."><button type="button" data-v="max">Max</button><button type="button" data-v="60">60 fps</button><button type="button" data-v="30">30 fps</button></div></div>
           <div class="u-row"><span>Soft edges</span><div class="u-seg" data-g="blend" title="How softly the race blends into the page"><button type="button" data-v="0">Off</button><button type="button" data-v="0.7">Soft</button><button type="button" data-v="1">Strong</button></div></div>
           <div class="u-row"><span>Challenges</span><div class="u-seg" data-g="dc" title="New daily challenges arrive at 9 pm Pacific"><button type="button" data-v="hide">Hide when done</button><button type="button" data-v="show">Always show</button></div></div>
         </div>
@@ -3035,6 +3084,7 @@
       else if (g === 'text' || g === 'cursor' || g === 'word') setText(g, b.dataset.v);
       else if (g === 'snow') setSnow(b.dataset.v);
       else if (g === 'lights') setLights(b.dataset.v);
+      else if (g === 'fps') setFps(b.dataset.v);
       else if (g === 'rotate') setRotate(b.dataset.v);
       else if (g === 'blend') setBlend(b.dataset.v);
       else if (g === 'size') setSize(b.dataset.v);
@@ -3064,11 +3114,23 @@
       bar.addEventListener('keydown', (e) => { const d = { ArrowLeft: -5, ArrowDown: -5, ArrowRight: 5, ArrowUp: 5 }[e.key]; if (d) { e.preventDefault(); e.stopPropagation(); put(ownH[i] + d, true); } });
     });
 
+    if (window.top === window) {
+      const ts = [];
+      const tick = (t) => { ts.push(t); if (ts.length < 48) return requestAnimationFrame(tick);
+        const d = ts.slice(1).map((x, i) => x - ts[i]).sort((a, b) => a - b), mid = d[d.length >> 1];
+        if (!(mid > 2 && mid < 60)) return;
+        const hz = [48, 50, 60, 72, 75, 90, 100, 120, 144, 165, 240].reduce((a, b) => (Math.abs(1000 / mid - b) < Math.abs(1000 / mid - a) ? b : a));
+        if (read(KEY_HZ, '') !== String(hz)) { write(KEY_HZ, String(hz)); drawEvery = fpsStep(); }
+      };
+      setTimeout(() => requestAnimationFrame(tick), 1500);       // after the page has settled
+    }
+
     ensureSvg();
     setInterval(() => { paintGradient(false); ride(); nitroTick(); artTick(); keepUi(); rotationTick(); extrasTick(); placePanel(); statsTag(); trackMenuTick(); }, 450);
     // a window resize applies at once, then once more as the stats settle into their new layout
     window.addEventListener('resize', () => { sizeForceUntil = Date.now() + 900; sizeTick(); setTimeout(sizeTick, 150); setTimeout(sizeTick, 500); });
-    requestAnimationFrame(fadeFrame);
+    setInterval(() => fadeFrame(performance.now()), 120);
+    window.addEventListener('resize', () => fadeFrame(performance.now()));
     setInterval(sceneryTick, 900);
     setInterval(dcTick, 1000);
     setInterval(() => siteTick(false), 1500);

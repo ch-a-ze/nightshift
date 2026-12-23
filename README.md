@@ -15,6 +15,8 @@ screen, and nothing else.
   Snowfall and string lights are optional, and the lights can match your color. You can switch back to the game's
   original tracks at any time.
 - **Text the way you like it.** Bigger letters, a line or underline cursor, and a highlight for the word you're on.
+- **Easy on your battery.** Nitro Type normally redraws on every refresh of your screen, 120 times a second on many
+  laptops. Nightshift can lower that to 60 or 30, so your computer stays cooler and your battery lasts longer.
 - **A race that fits your screen.** The race grows to fill your window (Fit) or its width (Wide), or keeps its normal
   size. It opens at the right size every race, with no jumping around.
 - **Soft edges.** The race blends into the page behind it instead of ending in a hard line.
@@ -71,6 +73,7 @@ Click **Theme** in the bottom-right corner of any Nitro Type page.
 | Snowfall | Snow instead of rain. |
 | Lights | String lights along the road: off, the classic colors, or your color. |
 | Race size | Normal, Fit (fills your window) or Wide (fills the width). |
+| Frame rate | How often Nitro Type redraws: Max, 60 fps (the default) or 30 fps. Lower uses less battery and keeps your computer cooler. Motion keeps its normal speed. |
 | Soft edges | How softly the race blends into the page. |
 | Challenges | Hide daily challenges once they're all done, or always show them. |
 
