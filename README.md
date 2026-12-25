@@ -96,11 +96,11 @@ Click **Theme** in the bottom-right corner of any Nitro Type page.
 
 | Session | |
 |---|---|
-| Now, Recent, Longest | Races, time, speed, accuracy and wins, with a graph of your speed. |
+| Now, Recent, Longest | Races, time, speed, accuracy and wins, with a graph of your speed. Longest lists your top 10. |
 | The ten segments | What the night brings every 100 races. Click one to see how far away it is. |
 | Recap | A short summary in the corner when you leave the race after five races or more. |
 
-A session ends after a 30-minute break. Past sessions are saved from the day you install this version.
+A session ends after a 30-minute break. Past sessions are saved from version 1.0.9 on.
 
 At the bottom of every tab, **Nightshift on / off** turns Nightshift on or off (shortcut: **Alt + D**). When it's off, Nitro
 Type looks exactly like it normally does. **♥ Support** opens the creator's racer page, if you'd like to send a tip.

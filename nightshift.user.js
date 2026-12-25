@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Nightshift — dark theme for Nitro Type
 // @namespace    nightshift-nitrotype
-// @version      1.0.9
+// @version      1.0.10
 // @description  A soft dark theme for Nitro Type: 18 gradient colors that can change on their own, a Winter Night track with snowfall, a race that fills your screen, and a clean stats layout for Mod Suite. Fan-made; not affiliated with Nitro Type.
 // @author       speedyspeedster724
 // @license      Copyright speedyspeedster724
@@ -1562,9 +1562,9 @@
   #nt-dark-ui .u-graph .u-tip { position: absolute; z-index: 2; opacity: 0; pointer-events: none; transform: translateX(-50%); padding: 5px 8px; border-radius: 7px; white-space: nowrap; text-align: center; font-size: 10.5px; line-height: 1.35; color: #aab1c4; background: hsl(var(--ntd-h, 230) 28% 13%); box-shadow: 0 4px 14px rgba(0,0,0,.45), inset 0 0 0 1px rgba(255,255,255,.1); }
   #nt-dark-ui .u-graph .u-tip b { font-size: 12.5px; color: #fff; } #nt-dark-ui .u-graph.u-hov .u-tip { opacity: 1; }
   #nt-dark-ui .u-nograph { display: grid; place-items: center; font-size: 11.5px; color: #868ea3; }
-  #ntd-panel :is(.u-none, .u-nt, .u-when, .u-night p) { margin: 0 3px; font-size: 12px; line-height: 1.5; color: #9aa2b6; }
+  #ntd-panel :is(.u-none, .u-nt, .u-night p) { margin: 0 3px; font-size: 12px; line-height: 1.5; color: #9aa2b6; }
   #ntd-panel .u-none { padding: 18px 0 14px; }
-  #ntd-panel .u-when { margin-bottom: 4px; font-weight: 600; color: #aab1c4; } #ntd-panel .u-nt.u-nt { margin-top: 20px; } #ntd-panel .u-nt b { color: #e9ecf5; }
+  #ntd-panel .u-nt.u-nt { margin-top: 7px; } #ntd-panel .u-nt b { color: #e9ecf5; }
   #ntd-panel .u-night { margin-top: 13px; }
   #ntd-panel .u-night b { color: #e9ecf5; font-weight: 700; }
   #ntd-panel .u-dots { display: flex; gap: 5px; margin: 0 3px 7px; }
@@ -1577,6 +1577,8 @@
   #ntd-panel .u-list button + button { box-shadow: 0 -1px 0 rgba(255,255,255,.05); } #ntd-panel .u-list button:hover { background: rgba(255,255,255,.06); }
   #ntd-panel .u-list small { font-size: 11px; color: #868ea3; margin-left: 6px; } #ntd-panel .u-list i small { margin: 0; }
   #ntd-panel .u-list b { text-align: right; } #ntd-panel .u-list em { font-style: normal; font-size: 11px; color: #929ab0; padding-left: 4px; } #ntd-panel .u-list i { font-style: normal; text-align: right; font-variant-numeric: tabular-nums; }
+  #ntd-panel .u-ten { height: auto; overflow: visible; } #ntd-panel .u-ten button { grid-template-columns: 22px 1fr 40px 38px 76px; height: 25px; padding-top: 3px; }
+  #ntd-panel .u-ten u { text-decoration: none; font-size: 11px; font-weight: 600; color: #868ea3; font-variant-numeric: tabular-nums; }
   #ntd-panel .u-back { all: unset; cursor: pointer; margin: 0 3px 6px; font-size: 12px; font-weight: 600; color: #aab1c4; } #ntd-panel .u-back:hover { color: #fff; }
   /* 1.1: the recap */
   #nt-dark-ui .ntd-recap { width: 344px; max-width: calc(100vw - 20px); padding: 13px 14px 12px; border-radius: 18px; pointer-events: auto; background: hsl(var(--ntd-h, 230) 30% 7% / .96); border: 1px solid hsl(var(--ntd-h, 230) 40% 80% / .12);
@@ -3350,17 +3352,17 @@
     for (let i = 0; i < n; i += step) { const c = w.slice(i, i + step); g.push(Math.round(c.reduce((a, b) => a + b, 0) / c.length * 10) / 10); }
     return { u: s.u, s: s.s, e: s.e, n: n + (+s.p || 0), k: n, avg: Math.round(w.reduce((a, b) => a + b, 0) / n * 10) / 10, best: Math.max(...w), at: w.indexOf(Math.max(...w)), acc: Math.round(acc / n * 10) / 10, wins, secs: Math.round(secs), step, g };
   }
-  // a session that is over moves to the list of past ones (the longest one is always kept)
+  // a session that is over moves to the list of past ones: the last 60, and the ten longest however old they are
   function closeSession(s) {
     if (!s) return;
     const log = sessionLog().filter((x) => x.s !== s.s);
     log.unshift(sessionSum(s));
     log.sort((a, b) => b.s - a.s);
-    if (log.length > 60) { const top = longestOf(log), cut = log.slice(0, 60); if (top && !cut.includes(top)) cut[59] = top; log.splice(0, log.length, ...cut); }
-    write(KEY_LOG, JSON.stringify(log));
+    const top = longest(log);
+    write(KEY_LOG, JSON.stringify(log.filter((x, i) => i < 60 || top.includes(x))));
     try { localStorage.removeItem(KEY_SESSION); } catch (e) {}
   }
-  const longestOf = (l) => l.reduce((a, b) => (!a || b.n > a.n ? b : a), null);
+  const longest = (l) => [...l].sort((a, b) => b.n - a.n || b.s - a.s).slice(0, 10);
   function sessionTidy() { const s = sessionRaw(); if (s && Date.now() - s.e >= SESSION_GAP) closeSession(s); }
   let raceSeen = null;       // this race: { key, done }
   function raceTick() {
@@ -3507,13 +3509,16 @@
         html += `<div class="u-night"><div class="u-dots" data-g="stage">${NIGHT.map((x) => `<button type="button" data-v="${x[0]}" class="${n >= x[0] ? 'u-done' : x === next ? 'u-next' : ''}${x[0] === stage ? ' u-pick' : ''}" title="${x[1]}" aria-label="${x[1]}"></button>`).join('')}</div>
           <p>${!m ? 'You raced through the whole night' : m[0] > n ? `<b>${m[1]}</b> in ${away(m)}` : `<b>${m[1]}</b> since race ${num(m[0])}`}</p></div>`;
       }
-    } else if (sesView === 'recent') {
-      const x = sesOpen && past.find((p) => p.s === sesOpen);
-      if (x) html = `<button type="button" class="u-back" id="ntd-back">‹ ${dayOf(x.s)}, ${timeOf(x.s)}</button>${sessionCard(x, 150)}`;
-      else html = past.length ? `<div class="u-list" data-g="ses">${past.map((p) => `<button type="button" data-v="${p.s}"><span>${dayOf(p.s)}<small>${timeOf(p.s)}</small></span><b>${num(p.n)}</b><em>${p.n === 1 ? 'race' : 'races'}</em><i>${p.avg.toFixed(1)}<small> WPM</small></i></button>`).join('')}</div>` : '<p class="u-none">Your sessions are listed here once they end.<br>A session ends after a half-hour break.</p>';
     } else {
-      const all = s ? [sessionSum(s), ...past] : past, x = longestOf(all), nt = longestNt();
-      html = (x ? `<p class="u-when">${x.s === (s && s.s) ? 'This session' : `${dayOf(x.s)}, ${timeOf(x.s)}`}</p>${sessionCard(x, 128)}` : '<p class="u-none">No sessions yet.</p>') + (nt ? `<p class="u-nt">Nitro Type&rsquo;s own record for you: <b>${num(nt)}</b> races</p>` : '');
+      // Recent: by date. Longest: the ten longest, this session among them. A click opens one.
+      const top = sesView === 'longest', all = top && s ? [sessionSum(s), ...past] : past, list = top ? longest(all) : all, x = sesOpen && all.find((p) => p.s === sesOpen);
+      const mine = (p) => s && p.s === s.s, nt = top ? longestNt() : 0;
+      if (x) html = `<button type="button" class="u-back" id="ntd-back">‹ ${mine(x) ? 'This session' : `${dayOf(x.s)}, ${timeOf(x.s)}`}</button>${sessionCard(x, 150)}`;
+      else {
+        html = list.length ? `<div class="u-list${top ? ' u-ten' : ''}" data-g="ses">${list.map((p, i) => `<button type="button" data-v="${p.s}">${top ? `<u>${i + 1}</u>` : ''}<span>${mine(p) ? 'This session' : `${dayOf(p.s)}<small>${timeOf(p.s)}</small>`}</span><b>${num(p.n)}</b><em>${p.n === 1 ? 'race' : 'races'}</em><i>${p.avg.toFixed(1)}<small> WPM</small></i></button>`).join('')}</div>`
+          : `<p class="u-none">${top ? 'No sessions yet.' : 'Your sessions are listed here once they end.<br>A session ends after a half-hour break.'}</p>`;
+        if (nt) html += `<p class="u-nt">Nitro Type&rsquo;s own record for you: <b>${num(nt)}</b> races</p>`;
+      }
     }
     if (html !== sesHtml) { sesHtml = html; box.innerHTML = html; }
     panel.querySelectorAll('[data-g="sesview"] button').forEach((b) => b.classList.toggle('u-on', b.dataset.v === sesView));
