@@ -102,8 +102,8 @@ Click **Theme** in the bottom-right corner of any Nitro Type page.
 
 A session ends after a 30-minute break. Past sessions are saved from version 1.0.9 on.
 
-At the bottom of every tab, **Nightshift on / off** turns Nightshift on or off (shortcut: **Alt + D**). When it's off, Nitro
-Type looks exactly like it normally does. **♥ Support** opens the creator's racer page, if you'd like to send a tip.
+At the bottom of every tab, **Nightshift on / off** turns Nightshift on or off. When it's off, Nitro Type looks exactly like it
+normally does. **♥ Support** opens the creator's racer page, if you'd like to send a tip.
 
 The menu is on every Nitro Type page.
 
@@ -112,7 +112,7 @@ The menu is on every Nitro Type page.
 - **Nitro Type Mod Suite.** Nightshift is built to sit on top of it, and lays out Mod Suite's stats.
 - **nitrotype.shop.** Nightshift runs alongside it.
 
-If Nitro Type or one of these tools changes and something looks off, turn Nightshift off with the switch at the bottom of its menu, or Alt + D. Then
+If Nitro Type or one of these tools changes and something looks off, turn Nightshift off with the switch at the bottom of its menu. Then
 please message **chaze059** on Discord or [open an issue](https://github.com/ch-a-ze/nightshift/issues) so it can be fixed.
 
 ## Good to know

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Nightshift — dark theme for Nitro Type
 // @namespace    nightshift-nitrotype
-// @version      1.0.10
+// @version      1.0.11
 // @description  A soft dark theme for Nitro Type: 18 gradient colors that can change on their own, a Winter Night track with snowfall, a race that fills your screen, and a clean stats layout for Mod Suite. Fan-made; not affiliated with Nitro Type.
 // @author       speedyspeedster724
 // @license      Copyright speedyspeedster724
@@ -19,7 +19,7 @@
 /*
  * Nightshift is a fan-made theme. It is not made by, affiliated with, or endorsed by Nitro Type or Teaching.com.
  * It only changes how Nitro Type looks on your own screen: it never types for you, never changes races or scores,
- * and never sends anything anywhere. Turn it off any time with the switch at the bottom of its menu (or Alt + D).
+ * and never sends anything anywhere. Turn it off any time with the switch at the bottom of its menu.
  * Nightshift is free. If you enjoy it, the Support button in its menu links to the creator's racer page.
  */
 (function () {
@@ -48,7 +48,7 @@
   // v14: Race size. 'fit' (default) scales the race and stats up until the race fills the screen's height,
   // 'wide' fills the width, 'normal' leaves Nitro Type's own size.
   const KEY_SIZE = 'nt-dark-size';
-  // v17.3: the theme can be switched off entirely (the switch at the bottom of the menu, or Alt + D)
+  // v17.3: the theme can be switched off entirely (the switch at the bottom of the menu)
   const KEY_ON = 'nt-dark-on';
   let themeOn = lsGet(KEY_ON, '1') !== '0';
   // 1.0.4: Nightshift needs a browser from 2023 or newer (Chrome or Edge 111, Firefox 121, Safari 16.4). On an older
@@ -446,8 +446,8 @@
       if (!protos.length || typeof window.createImageBitmap !== 'function') return;
       Object.defineProperty(w, READY_SYM, { value: true });
       const ready = {}, wait = new Set(night ? ['png', 'jpg'] : ['png']), undo = [];
-      let over = false;
-      const finish = () => { over = true; undo.forEach((f) => f()); for (const k of Object.keys(ready)) { ready[k].close(); delete ready[k]; } };
+      let over = false, timer = 0;
+      const finish = () => { over = true; clearTimeout(timer); undo.forEach((f) => f()); for (const k of Object.keys(ready)) { ready[k].close(); delete ready[k]; } };
       const one = (name, uri) => {
         const b64 = uri.slice(uri.indexOf(',') + 1);
         let bytes;
@@ -471,7 +471,7 @@
       }
       one('png', winterArt());
       if (night) one('jpg', nightArt());
-      setTimeout(() => { if (!over) finish(); }, 30000);      // never asked for: let go of them
+      timer = setTimeout(() => { if (!over) finish(); }, 30000);      // never asked for: let go of them
     } catch (e) {}
   }
 
@@ -495,6 +495,76 @@
       Object.defineProperty(P, IMG_SYM, { value: true });
     } catch (e) {}
   }
+  // 1.0.11: for every race the game draws its snow anew: four pictures, about 1,600 flakes, each with its own blurred
+  // glow, all painted by the graphics card at the moment the race appears (the screen stood still for 0.1 s). The page
+  // around the race now draws the same kind of flakes once, a few at a time while nothing else is going on, and every
+  // race gets those pictures. Until they are ready, or if anything looks different, the game draws its own.
+  const SNOW_SYM = Symbol.for('nightshift.snow'), SNOW_W = 600, SNOW_H = 1000, SNOW_GLOW = '#bbffff';
+  const snowOn = () => SUPPORTED && lsGet(KEY_ON, '1') !== '0' && lsGet(KEY_SNOWFALL, '1') !== '0';
+  function* snowPicture(g) {      // the game's own recipe
+    g.shadowBlur = 5; g.shadowOffsetX = 0; g.shadowOffsetY = 0; g.shadowColor = SNOW_GLOW; g.fillStyle = 'white'; g.strokeStyle = '#b2d8e7';
+    let x = 0, lx = -100, ly = -100, n = 0;
+    while (x < SNOW_W) {
+      x += Math.random() * SNOW_W * .1;
+      let y = 0;
+      while (y < SNOW_H) {
+        y += Math.random() * SNOW_H * .1;
+        if (Math.abs(Math.abs(x - lx) + Math.abs(y - ly)) < 100) continue;
+        const r = Math.random();
+        g.beginPath(); g.shadowBlur = 5 * r; g.arc(x, y, .5 + 1.5 * r, 0, 2 * Math.PI); g.closePath();
+        g.globalAlpha = Math.min(2 * r, 1); g.fill(); g.lineWidth = r; g.stroke();
+        lx = x; ly = y;
+        if (++n % 6 === 0) { g.getImageData(0, 0, 1, 1); yield; }      // really painted now, not all of it at the end
+      }
+    }
+  }
+  let snowStarted = false;
+  function makeSnow() {
+    if (snowStarted || !snowOn() || typeof OffscreenCanvas !== 'function' || !window.requestIdleCallback) return;
+    snowStarted = true;
+    try {
+      const ready = [];
+      let c = null, steps = null;
+      const work = () => {
+        try {
+          const t = performance.now();
+          while (performance.now() - t < 3) {
+            if (!steps) { c = new OffscreenCanvas(SNOW_W, SNOW_H); steps = snowPicture(c.getContext('2d', { willReadFrequently: true })); }
+            if (!steps.next().done) continue;
+            ready.push(c.transferToImageBitmap()); steps = null;
+            if (ready.length === 4) { Object.defineProperty(window, SNOW_SYM, { value: { all: ready, i: 0 }, configurable: true }); return; }
+          }
+          window.requestIdleCallback(work);
+        } catch (e) {}
+      };
+      window.requestIdleCallback(work);
+    } catch (e) {}
+  }
+  function hookSnow(w) {
+    try {
+      const P = w.CanvasRenderingContext2D.prototype;
+      if (Object.prototype.hasOwnProperty.call(P, SNOW_SYM)) return;
+      const d = Object.getOwnPropertyDescriptor(P, 'shadowColor');
+      if (!d || !d.set) return;
+      Object.defineProperty(P, 'shadowColor', {
+        configurable: true, enumerable: d.enumerable, get: d.get,
+        set(v) {
+          if (v === SNOW_GLOW) {
+            try {
+              const c = this.canvas, s = w.top[SNOW_SYM];
+              if (s && c && c.width === SNOW_W && c.height === SNOW_H && snowOn()) {
+                this.drawImage(s.all[s.i++ % s.all.length], 0, 0);
+                for (const k of ['beginPath', 'arc', 'closePath', 'fill', 'stroke']) this[k] = () => {};      // the flakes are there already
+              }
+            } catch (e) {}
+          }
+          return d.set.call(this, v);
+        }
+      });
+      Object.defineProperty(P, SNOW_SYM, { value: true });
+    } catch (e) {}
+  }
+
   // 1.0.8: frame rate. Nitro Type draws its race (and other animations, like the car on the garage page) on every
   // screen refresh: 120 times a second on a 120 Hz screen, even when little changes. The game can already draw only every
   // Nth refresh (it does that by itself on slow computers); Nightshift sets that to match the frame rate in the menu.
@@ -506,8 +576,10 @@
     const fps = lsGet(KEY_FPS, '60'), hz = +lsGet(KEY_HZ, '60') || 60;
     return fps === 'max' ? 1 : Math.max(1, Math.min(8, Math.round(hz / (+fps || 60))));
   };
-  let drawEvery = fpsStep();
-  window.addEventListener('storage', (e) => { if (!e.key || /^nt-dark-(fps|hz|on)$/.test(e.key)) drawEvery = fpsStep(); });
+  const isOn = () => SUPPORTED && lsGet(KEY_ON, '1') !== '0';
+  let drawEvery = fpsStep(), restOld = isOn();      // restOld: cars of closed cards wait (see tuneView)
+  window.addEventListener('storage', (e) => { if (!e.key || /^nt-dark-(fps|hz|on)$/.test(e.key)) { drawEvery = fpsStep(); restOld = isOn(); } });
+  const canvasOf = new WeakMap();      // canvas -> the view that took it last
   function tuneView(v, w) {
     try {
       if (!v || typeof v !== 'object' || v[VIEW_SYM] || !('animationRate' in v)) return;
@@ -516,11 +588,24 @@
       Object.defineProperty(v, 'animationRate', { configurable: true, enumerable: true, get: () => Math.max(own, drawEvery), set: (x) => { own = +x || 1; } });
       // the other views (the car on the garage page, previews in the shop...) draw on every refresh regardless: they
       // skip refreshes here instead. Their motion is timed, so it only gets a little less smooth, never slower.
+      // 1.0.11: the pop-up cards with a car (results, leaderboards...) all use one canvas, and the game never stops the
+      // car of a card that is gone. Skipping refreshes let that old car draw in between, over the new one. So a car whose
+      // canvas now belongs to another view, or whose card has left the page, waits; it goes on if it gets its place back.
+      const take = v.setRenderer;
+      if (typeof take === 'function') v.setRenderer = function (r) { try { if (r && r.view) canvasOf.set(r.view, v); } catch (e) {} return take.apply(this, arguments); };
+      let shown = null;
+      const waits = () => {
+        const c = v.renderer && v.renderer.view, box = v.parent;
+        if (c && canvasOf.has(c) && canvasOf.get(c) !== v) return true;
+        if (!box) return false;
+        if (box.isConnected) { shown = box; return false; }
+        return shown === box;
+      };
       const auto = v._autoRender;
       if (typeof auto === 'function') {
         let n = 0;
         v._autoRender = function () {
-          if (drawEvery > 1 && !v.track && ++n % drawEvery) { w.cancelAnimationFrame(v._nextFrame); v._nextFrame = w.requestAnimationFrame(v._autoRender); return undefined; }
+          if (!v.track && ((restOld && waits()) || (drawEvery > 1 && n++ % drawEvery))) { w.cancelAnimationFrame(v._nextFrame); v._nextFrame = w.requestAnimationFrame(v._autoRender); return undefined; }
           return auto.apply(this, arguments);
         };
       }
@@ -540,6 +625,7 @@
   hookImages(window);
   hookParse(window);
   hookRenderer(window);
+  if (window.top !== window) hookSnow(window);
   if (window.top !== window && /^\/race(\/|$)/.test(location.pathname)) unpackArt(window);
   if (!lateAdopt()) {
     // keep looking for a little while, in case another script stands between the game and the step above
@@ -561,6 +647,7 @@
       hookImages(w);
       hookParse(w);
       hookRenderer(w);
+      hookSnow(w);
       if (/^\/race(\/|$)/.test(new URL(f.getAttribute('src'), location.href).pathname)) unpackArt(w);
     } catch (e) {}
   }
@@ -638,15 +725,46 @@
       hookImages(w);
       hookParse(w);
       hookRenderer(w);
+      hookSnow(w);
       const M = findManifest(w, st);
       if (!M) continue;
       if (trackPicked(w)) { st.late = true; raceMissed(w); continue; }
       adoptTracks(w, M);
     }
   }
+  // 1.0.11: every race hangs a "pageshow" listener on the page around it (Nitro Type's __navigateTo) and never takes it
+  // back. That one listener keeps the whole finished race in memory, so a tab got heavier and slower with every race.
+  // Nightshift remembers which race each one came from and takes it off once that race is gone.
+  const leftOn = [];
+  function watchLeftovers() {
+    try {
+      const add = window.addEventListener;
+      window.addEventListener = function (type, fn, opt) {
+        try {
+          if (type === 'pageshow' && typeof fn === 'function' && !(fn instanceof Function)) {      // from a frame, not from this page
+            const l = document.getElementsByTagName('iframe');
+            for (let i = 0; i < l.length; i++) {
+              let doc = null;
+              try { if (fn instanceof l[i].contentWindow.Function) doc = l[i].contentDocument; } catch (e) {}
+              if (doc) { leftOn.push({ doc, fn, opt }); break; }
+            }
+          }
+        } catch (e) {}
+        return add.apply(this, arguments);
+      };
+    } catch (e) {}
+  }
+  function clearLeftovers() {
+    for (let i = leftOn.length - 1; i >= 0; i--) {
+      if (leftOn[i].doc.defaultView) continue;      // that race is still on the page
+      const x = leftOn.splice(i, 1)[0];
+      try { window.removeEventListener('pageshow', x.fn, x.opt); } catch (e) {}
+    }
+  }
   if (window.top === window) {
+    watchLeftovers();
     // 1.0.8: a quick watch (every 40 ms) only on the race page, where race frames come and go; elsewhere a slow one
-    const guardLoop = () => { guardRaceFrames(); setTimeout(guardLoop, /^\/race(\/|$)/.test(location.pathname) ? 40 : 500); };
+    const guardLoop = () => { guardRaceFrames(); clearLeftovers(); const r = /^\/race(\/|$)/.test(location.pathname); if (r) makeSnow(); setTimeout(guardLoop, r ? 40 : 500); };
     guardLoop();
   }
 
@@ -3236,7 +3354,7 @@
   function toggle() {
     themeOn = !themeOn;
     write(KEY_ON, themeOn ? '1' : '0');
-    drawEvery = fpsStep();
+    drawEvery = fpsStep(); restOld = isOn();
     applyTrackMode();          // the track follows from the next race
     sync();
     if (!themeOn) {            // undo the page-level changes right away
@@ -3874,7 +3992,7 @@
           <div class="u-row"><span>Recap</span><div class="u-seg" data-g="recap"><button type="button" data-v="0">Off</button><button type="button" data-v="1" title="A summary in the corner when you leave the race">On</button></div></div>
         </div>
         <div class="u-foot">
-          <button type="button" class="u-power" id="ntd-mode" title="Turn Nightshift on or off (Alt + D)" aria-pressed="true"><i class="u-sw"></i><span id="ntd-powerlab">Nightshift on</span></button>
+          <button type="button" class="u-power" id="ntd-mode" title="Turn Nightshift on or off" aria-pressed="true"><i class="u-sw"></i><span id="ntd-powerlab">Nightshift on</span></button>
           <a class="u-support" id="ntd-tip" href="https://www.nitrotype.com/racer/speedyspeedster724" target="_blank" rel="noopener" title="Nightshift is free. Tips are welcome, never required."><b>♥</b>Support</a>
         </div>
       </div>
@@ -4012,11 +4130,6 @@
       document.documentElement.style.setProperty('--ntd-streak', (streak / 60).toFixed(2));
     });
   }, true);
-
-  window.addEventListener('keydown', (e) => {
-    if (!e.altKey || e.ctrlKey || e.metaKey) return;
-    if (e.code === 'KeyD') { e.preventDefault(); toggle(); }
-  });
 
   // ---- Nightshift's own pictures (WebP, as text) ----
   // the track's picture for the menu, and Winter Night itself (made for Nightshift)
