@@ -19,6 +19,7 @@ screen, and nothing else.
   laptops. Nightshift can lower that to 60 or 30, so your computer stays cooler and your battery lasts longer.
 - **A race that fits your screen.** The race grows to fill your window (Fit) or its width (Wide), or keeps its normal
   size. It opens at the right size every race, with no jumping around.
+- **Bigger text.** Make the text you type large or even larger. It works in every color and on every track.
 - **Soft edges.** The race blends into the page behind it instead of ending in a hard line.
 - **A clean stats layout for Mod Suite.** Your last race, averages, session, goal progress and career stats sit in
   three tidy columns under the race. Once every daily challenge is done, the challenges step aside until the next day.
@@ -65,6 +66,7 @@ Click **Theme** in the bottom-right corner of any Nitro Type page.
 |---|---|
 | Track | Winter Night or the game's original tracks. |
 | Race size | Normal, Fit (fills your window) or Wide (fills the width). |
+| Text size | How big the text you type is: Normal, Large or Larger. Nitro Type's one-line mode keeps its own size. |
 | Frame rate | How often Nitro Type redraws: Max, 60 fps (the default) or 30 fps. Lower uses less battery and keeps your computer cooler. Motion keeps its normal speed. |
 | Soft edges | How softly the race blends into the page. |
 | Challenges | Hide daily challenges once they're all done, or always show them. |

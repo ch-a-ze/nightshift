@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Nightshift — dark theme for Nitro Type
 // @namespace    nightshift-nitrotype
-// @version      1.0.12
+// @version      1.0.13
 // @description  A soft dark theme for Nitro Type: 18 gradient colors that can change on their own, a Winter Night track, a race that fills your screen, and a clean stats layout for Mod Suite. Fan-made; not affiliated with Nitro Type.
 // @author       speedyspeedster724
 // @license      Copyright speedyspeedster724
@@ -520,6 +520,7 @@
   const KEY_SKIP = 'nt-dark-skip';             // v8: colors left out of the automatic change (JSON list of keys)
   // 1.0.7: your own color (two hues, 'h1,h2'), the last ready-made color, and how often Auto-change last ran
   const KEY_OWN = 'nt-dark-own', KEY_LASTPICK = 'nt-dark-lastcolor', KEY_EVERY = 'nt-dark-every';
+  const KEY_TEXT = 'nt-dark-textsize';         // the typing text: 'n' | 'l' | 'xl'
   const KEY_TAB = 'nt-dark-tab';               // which part of the menu was open last
   const KEY_BLEND = 'nt-dark-blend';           // v10: how strong the glow around the race is: 0 | 0.7 | 1 (1.0.6: 0.4 became 0.7)
   const CLS = 'nt-dark-console';
@@ -768,6 +769,10 @@
     background: var(--ntd-lcb, var(--ntd-cur-bg)) !important; color: var(--ntd-onacc) !important;
     border-radius: 4px; opacity: 1 !important;
   }
+
+  /* 1.0.7: text size. The game scrolls by where the words really are, so bigger letters just work (its one-line mode keeps its own size) */
+  ${R}[data-ntd-text="l"] .dash-copyContainer:not(.is-single-line) .dash-copy { font-size: 21px !important; }
+  ${R}[data-ntd-text="xl"] .dash-copyContainer:not(.is-single-line) .dash-copy { font-size: 24px !important; }
 
   /* ---- Sticker bubbles: one uniform dark glass, tail removed so there is no seam ---- */
   ${R} [data-ntd-bg="bubble"] {
@@ -2472,9 +2477,9 @@
   if (rotateMode === 'races' || rotateMode === 'minutes') { rotateMode = '10'; write(KEY_ROTATE, '10'); }
   if (!ROTATES.includes(rotateMode)) rotateMode = 'off';
   if (accentK === 'own') rotateMode = 'off';         // 1.0.7: your own color never changes by itself
-  const TABS = ['color', 'race', 'session'];
+  const TEXTS = ['n', 'l', 'xl'], TABS = ['color', 'race', 'session'];
   const oneOf = (list, v) => (list.includes(v) ? v : list[0]);
-  let tab = oneOf(TABS, read(KEY_TAB, 'color'));
+  let tab = oneOf(TABS, read(KEY_TAB, 'color')), textSize = oneOf(TEXTS, read(KEY_TEXT, 'n'));
   let peek = null;                                   // a color you are pointing at in the menu: shown, not picked
   let raceCount = parseInt(read(KEY_ROT_RACES, '0'), 10) || 0;
   let lastChange = parseInt(read(KEY_ROT_TIME, '0'), 10) || Date.now();
@@ -2568,6 +2573,7 @@
     if (active) de.setAttribute('data-ntd-bgmode', bgK); else de.removeAttribute('data-ntd-bgmode');
     if (active) de.setAttribute('data-ntd-mode', 'dark'); else de.removeAttribute('data-ntd-mode');
     if (active && +blend > 0) de.setAttribute('data-ntd-blend', ''); else de.removeAttribute('data-ntd-blend');
+    de.setAttribute('data-ntd-text', textSize);
     de.style.setProperty('--ntd-blend', blend);
     de.style.setProperty('--ntd-fx', Math.round(24 + +blend * 36) + 'px');   // soft-focus strip outside the box (fadeFrame uses the same)
     de.style.setProperty('--ntd-fe', Math.round(4 + +blend * 4) + 'px');     // thin feather on the sides (nametags stay whole)
@@ -2583,7 +2589,7 @@
       de.style.setProperty('--ntd-accent2', `hsl(${sp.h2} ${sp.s2}% ${sp.l2}%)`);
       de.style.setProperty('--ntd-cur-bg', 'linear-gradient(135deg, var(--ntd-accent), var(--ntd-accent2))');
       de.setAttribute('data-ntd-grad', '');
-      gradSpec = sp; gradKey = sp.k + (sp.k === 'own' ? ownH : '');
+      gradSpec = sp; gradKey = sp.k + (sp.k === 'own' ? ownH : '') + textSize;
       paintGradient(true);
     } else {
       ['--ntd-accent2', '--ntd-cur-bg'].forEach((v) => de.style.removeProperty(v));
@@ -2597,7 +2603,7 @@
     if (panel) {
       const cm = colorMode(), on = (g, v) => panel.querySelectorAll(`[data-g="${g}"] button`).forEach((b) => b.classList.toggle('u-on', b.dataset.v === v));
       panel.dataset.tab = tab; panel.dataset.cmode = cm;
-      on('tab', tab); on('cmode', cm);
+      on('tab', tab); on('cmode', cm); on('text', textSize);
       on('fps', ['max', '60', '30'].includes(read(KEY_FPS, '60')) ? read(KEY_FPS, '60') : '60'); on('idea', ownH.join()); on('recap', read(KEY_RECAP, '1'));
       placeHues();
       panel.querySelectorAll('[data-g="accent"] button').forEach((b) => {
@@ -2748,6 +2754,7 @@
     }
   }
   function setSize(v) { sizeMode = SIZES.includes(v) ? v : 'fit'; write(KEY_SIZE, sizeMode); sizeForceUntil = Date.now() + 900; sizeTick(); applyAttrs(); setTimeout(sizeTick, 150); setTimeout(sizeTick, 500); }
+  function setText(v) { textSize = oneOf(TEXTS, v); write(KEY_TEXT, textSize); applyAttrs(); }
   function setBlend(v) { blend = BLENDS.includes(v) ? v : '0.7'; write(KEY_BLEND, blend); applyAttrs(); }
   function setFps(v) { write(KEY_FPS, ['max', '60', '30'].includes(v) ? v : '60'); drawEvery = fpsStep(); applyAttrs(); }
   function setTrack(v) {
@@ -3167,6 +3174,7 @@
         <div class="u-pane" data-tab="race">
           <div class="u-tracks" data-g="track"><button type="button" data-v="winter" title="While Winter Night is on, it is the track even if Mod Suite's Track Selector picks another."><i style="background-image:url(${winterThumb()})"></i>Winter Night<small></small></button><button type="button" data-v="original" title="Nitro Type's own tracks"><i style="background-image:url(&quot;${gameThumb}&quot;)"></i>Original<small></small></button></div>
           <div class="u-row"><span>Race size</span><div class="u-seg" data-g="size" title="How big the race is shown"><button type="button" data-v="normal">Normal</button><button type="button" data-v="fit" title="Fills your window">Fit</button><button type="button" data-v="wide" title="Fills the width">Wide</button></div></div>
+          <div class="u-row"><span>Text size</span><div class="u-seg" data-g="text" title="How big the text you type is"><button type="button" data-v="n">Normal</button><button type="button" data-v="l">Large</button><button type="button" data-v="xl">Larger</button></div></div>
           <div class="u-row"><span>Frame rate</span><div class="u-seg" data-g="fps" title="How often Nitro Type redraws its animations. Lower uses less battery and keeps your computer cooler."><button type="button" data-v="max">Max</button><button type="button" data-v="60">60 fps</button><button type="button" data-v="30">30 fps</button></div></div>
           <div class="u-row"><span>Soft edges</span><div class="u-seg" data-g="blend" title="How softly the race blends into the page"><button type="button" data-v="0">Off</button><button type="button" data-v="0.7">Soft</button><button type="button" data-v="1">Strong</button></div></div>
           <div class="u-row"><span>Challenges</span><div class="u-seg" data-g="dc" title="New daily challenges arrive at 9 pm Pacific"><button type="button" data-v="hide">Hide when done</button><button type="button" data-v="show">Always show</button></div></div>
@@ -3211,6 +3219,7 @@
       else if (g === 'rotate') setRotate(b.dataset.v);
       else if (g === 'blend') setBlend(b.dataset.v);
       else if (g === 'size') setSize(b.dataset.v);
+      else if (g === 'text') setText(b.dataset.v);
       else if (g === 'dc') setDc(b.dataset.v);
       else if (g === 'look') toggle();
       else if (g === 'track') setTrack(b.dataset.v);
