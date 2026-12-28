@@ -13,8 +13,8 @@ screen, and nothing else.
   itself every 5, 10 or 30 minutes. You can leave out any color you don't like.
 - **Winter Night track.** Nightshift's own snowy track, with lit cabins, a frozen pond and a pine forest along the road.
   You can switch back to the game's original tracks at any time.
-- **Session stats.** See your current, recent and longest sessions with your speed over time, and get a short recap when you
-  stop racing.
+- **Session stats.** See your current, recent and longest sessions with your points and your speed over time, and get a
+  short recap when you stop racing.
 - **Easy on your battery.** Nitro Type normally redraws on every refresh of your screen, 120 times a second on many
   laptops. Nightshift can lower that to 60 or 30, so your computer stays cooler and your battery lasts longer.
 - **A race that fits your screen.** The race grows to fill your window (Fit) or its width (Wide), or keeps its normal
@@ -22,7 +22,7 @@ screen, and nothing else.
 - **Bigger text.** Make the text you type large or even larger. It works in every color and on every track.
 - **Soft edges.** The race blends into the page behind it instead of ending in a hard line.
 - **A clean stats layout for Mod Suite.** Your last race, averages, session, goal progress and career stats sit in
-  three tidy columns under the race. Once every daily challenge is done, the challenges step aside until the next day.
+  three tidy columns under the race, with points for your last race and your average. Once every daily challenge is done, the challenges step aside until the next day.
 - **Dark everywhere.** The garage, shop and other pages get a matching dark background, in your current color.
 
 ## Install
@@ -73,10 +73,13 @@ Click **Theme** in the bottom-right corner of any Nitro Type page.
 
 | Session | |
 |---|---|
-| Now, Recent, Longest | Races, time, speed, accuracy and wins, with a graph of your speed. Longest lists your top 10. |
+| Now, Recent, Longest | Races, time, points, speed, accuracy and wins, with a graph of your speed. Longest lists your top 10. |
 | Recap | A short summary in the corner when you leave the race after five races or more. |
 
 A session ends after a 30-minute break. Past sessions are saved from version 1.0.9 on.
+
+Points are counted like on [StarTrack](https://ntstartrack.org/): races × accuracy × (100 + half your WPM). A race at 100 WPM
+with 98% accuracy is worth 147 points.
 
 At the bottom of every tab, **Nightshift on / off** turns Nightshift on or off. When it's off, Nitro Type looks exactly like it
 normally does. **♥ Support** opens the creator's racer page, if you'd like to send a tip.

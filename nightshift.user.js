@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Nightshift — dark theme for Nitro Type
 // @namespace    nightshift-nitrotype
-// @version      1.0.13
+// @version      1.0.14
 // @description  A soft dark theme for Nitro Type: 18 gradient colors that can change on their own, a Winter Night track, a race that fills your screen, and a clean stats layout for Mod Suite. Fan-made; not affiliated with Nitro Type.
 // @author       speedyspeedster724
 // @license      Copyright speedyspeedster724
@@ -1064,9 +1064,16 @@
   ${R} .nt-stats-root:where([data-ntd-stats]) .nt-stats-metric-row :is(.nt-stats-metric-last-speed, .nt-stats-metric-avg-speed) .nt-stats-metric-value {
     font-size: calc(26px * var(--ntd-sf)) !important; font-weight: 700 !important; letter-spacing: -.01em; line-height: 1.1;
   }
-  /* how the last race compares with your average: a small colored number beside "Last race" */
+  /* points for the last race and on average: at the right end of the "Last race" and "Average" lines */
+  ${R} .nt-stats-root:where([data-ntd-stats]) .nt-stats-metric-row .nt-stats-metric-avg-speed[data-ntd-pts] { position: relative; min-width: calc(118px * var(--ntd-sf)) !important; }
+  ${R} .nt-stats-root:where([data-ntd-stats]) .nt-stats-metric:is(.nt-stats-metric-last-speed, .nt-stats-metric-avg-speed)[data-ntd-pts]::before {
+    content: attr(data-ntd-pts); position: absolute; right: 0; bottom: calc(100% + 1px * var(--ntd-sf)); white-space: nowrap; text-transform: none; letter-spacing: 0;
+    font-size: calc(12px * var(--ntd-sf)); font-weight: 700; line-height: 1.2; font-variant-numeric: tabular-nums; color: var(--ntd-val);
+  }
+  ${R} .nt-stats-root:where([data-ntd-stats]) .nt-stats-metric-row .nt-stats-metric:is(.nt-stats-metric-last-speed, .nt-stats-metric-avg-speed)[data-ntd-pts] .nt-stats-metric-suffix { display: none !important; }
+  /* how the last race compares with your average: a small colored number beside its speed */
   ${R} .nt-stats-root:where([data-ntd-stats]) .nt-stats-metric-last-speed::after {
-    content: attr(data-ntd-delta); position: absolute; right: 0; bottom: calc(100% + 2px * var(--ntd-sf)); white-space: nowrap;
+    content: attr(data-ntd-delta); margin-left: calc(7px * var(--ntd-sf)); white-space: nowrap;
     font-size: calc(11.5px * var(--ntd-sf)); font-weight: 700; line-height: 1.2; color: hsl(355 48% 66%);
   }
   ${R} .nt-stats-root:where([data-ntd-stats]) .nt-stats-metric-last-speed[data-ntd-dir="up"]::after { color: hsl(150 34% 60%); }
@@ -1185,13 +1192,13 @@
   }
   /* wider windows: one long, short row. Your racing: last race and average | session and real time, goal under them.
      Career: races and team, played under them | season. (1.0.6: real time moved next to session) Each group sized to fit, the whole row centered.
-     1.0.5: used whenever the window has room for it (about 1210px since 1.0.6), however big the race is: the row may reach
+     1.0.5: used whenever the window has room for it (1210px; 1.0.14: 1260px where there is room, with smaller gaps below that), however big the race is: the row may reach
      a little past the race's sides (it has no box, so nothing looks cut). Its text grows with a big race only as
      far as the window has room (--ntd-sfmax, set by the script). */
   ${R}[data-ntd-dcdone]:not([data-ntd-snarrow]) .nt-stats-root[data-ntd-stats] {
     --ntd-sf: clamp(1, var(--ntd-zoom, 1), var(--ntd-sfmax, 1.1));
-    --ntd-smin: calc(1210px + (var(--ntd-sf) - 1) * 1600px);
-    --ntd-sg: calc(34px * var(--ntd-sf));
+    --ntd-smin: calc(var(--ntd-long, 1260px) + (var(--ntd-sf) - 1) * 1600px);
+    --ntd-sg: calc((34px - (1260px - var(--ntd-long, 1260px)) * .24) * var(--ntd-sf));
     grid-template-columns: [c2s] auto [c2m] auto [c2r] auto [c2e] var(--ntd-g) [c3s] auto [c3m] auto [c3x] minmax(calc(210px * var(--ntd-sf)), auto) [c3e] !important;
     grid-template-rows: [hd] var(--ntd-hd) [sp] calc(5px * var(--ntd-sf)) [r1] auto [r2] auto [r3] 0 [r4] 0 [cb] 6px [tb] auto !important;
   }
@@ -1347,6 +1354,7 @@
   #nt-dark-ui .u-big { display: flex; align-items: baseline; gap: 7px; margin: 0 3px; font-size: 13px; font-weight: 600; color: #aab1c4; }
   #nt-dark-ui .u-big b { font-size: 30px; line-height: 34px; font-weight: 700; color: #fff; letter-spacing: -.01em; }
   #nt-dark-ui .u-big small { margin-left: auto; font-size: 12.5px; font-weight: 600; color: #aab1c4; }
+  #nt-dark-ui .u-pts { margin-top: 1px; } #nt-dark-ui .u-pts b { font-size: 20px; line-height: 27px; }
   #nt-dark-ui .u-four { display: flex; justify-content: space-between; margin: 9px 3px 10px; }
   #nt-dark-ui .u-four small { display: block; font-size: 11px; font-weight: 500; color: #929ab0; margin-bottom: 2px; }
   #nt-dark-ui .u-four b { font-size: 15px; font-weight: 700; color: #e9ecf5; font-variant-numeric: tabular-nums; }
@@ -2410,7 +2418,7 @@
       if (st.hasAttribute('data-ntd-stats')) {
         const longRow = de.hasAttribute('data-ntd-dcdone') && !de.hasAttribute('data-ntd-snarrow');
         const sf = Math.max(1, Math.min(z, parseFloat(de.style.getPropertyValue('--ntd-sfmax')) || 1.1));
-        sw = Math.min(W - 24, Math.max(sw, longRow ? 1210 + (sf - 1) * 1600 : 1000));
+        sw = Math.min(W - 24, Math.max(sw, longRow ? longW + (sf - 1) * 1600 : 1000));
       }
       const sl = (W - sw) / 2, sr = sl + sw;
       for (const b of [btn, document.querySelector('.ntcfg-open-btn')]) {
@@ -2520,16 +2528,20 @@
   // v16.1 / v17.1: on a narrow window the "all done" layout keeps two equal columns instead of one long row.
   // 1.0.5: worked out from the window's width alone (it used to be the race's size, so with Mod Suite's stats under
   // the race the long row almost never showed). It never depends on the race size, so it can't flip back and forth.
+  let longW = 1260;
   function narrowTick() {
     const de = document.documentElement;
     // 1.0.4: a window narrower than the stats need (1000px): they shrink evenly to fit, with a little room at the sides
     const sz = Math.min(1, (de.clientWidth - 24) / 1000);
     const szv = sz > 0.3 && sz < 0.995 ? sz.toFixed(3) : '';
     if (de.style.getPropertyValue('--ntd-szoom') !== szv) { if (szv) de.style.setProperty('--ntd-szoom', szv); else de.style.removeProperty('--ntd-szoom'); }
-    const avail = de.clientWidth - 24;          // the long row needs 1210px (1.0.6), with a little room at the window's sides
+    const avail = de.clientWidth - 24;          // the long row needs 1210px (1.0.14: better 1260px), with a little room at the window's sides
     const narrow = avail < 1210;
     if (narrow !== de.hasAttribute('data-ntd-snarrow')) { if (narrow) de.setAttribute('data-ntd-snarrow', ''); else de.removeAttribute('data-ntd-snarrow'); }
-    const cap = narrow ? 1.1 : Math.min(1.1, 1 + (avail - 1210) / 1600);
+    longW = Math.max(1210, Math.min(1260, avail - 154));      // (stays clear of the corner buttons, as before)
+    const long = !narrow && longW < 1260 ? longW + 'px' : '';
+    if (de.style.getPropertyValue('--ntd-long') !== long) { if (long) de.style.setProperty('--ntd-long', long); else de.style.removeProperty('--ntd-long'); }
+    const cap = narrow ? 1.1 : Math.max(1, Math.min(1.1, 1 + (avail - 1260) / 1600));
     const capv = cap < 1.099 ? cap.toFixed(3) : '';
     if (de.style.getPropertyValue('--ntd-sfmax') !== capv) { if (capv) de.style.setProperty('--ntd-sfmax', capv); else de.style.removeProperty('--ntd-sfmax'); }
   }
@@ -2751,6 +2763,10 @@
       if (last.getAttribute('data-ntd-delta') !== txt) {
         last.setAttribute('data-ntd-delta', txt); last.setAttribute('data-ntd-dir', d >= 0 ? 'up' : 'down');
       }
+      for (const w of ['last', 'avg']) {
+        const el = document.querySelector(`.nt-stats-root .nt-stats-metric-${w}-speed`), p = racePoints(num(`.nt-stats-metric-${w}-speed`), num(`.nt-stats-metric-${w}-accuracy`)), v = p > 0 ? `${Math.round(p)} pts` : '';
+        if (el && (el.getAttribute('data-ntd-pts') || '') !== v) { if (v) el.setAttribute('data-ntd-pts', v); else el.removeAttribute('data-ntd-pts'); }
+      }
     }
   }
   function setSize(v) { sizeMode = SIZES.includes(v) ? v : 'fit'; write(KEY_SIZE, sizeMode); sizeForceUntil = Date.now() + 900; sizeTick(); applyAttrs(); setTimeout(sizeTick, 150); setTimeout(sizeTick, 500); }
@@ -2938,6 +2954,14 @@
   function sessionRaw() { const s = readJson(KEY_SESSION, null); return s && Array.isArray(s.r) && s.r.length >= 4 ? s : null; }
   function sessionNow() { const s = sessionRaw(); return s && Date.now() - s.e < SESSION_GAP ? s : null; }
   function sessionLog() { const l = readJson(KEY_LOG, []); return Array.isArray(l) ? l.filter((x) => x && x.s && Array.isArray(x.g)) : []; }
+  // Points, the way Nitro Type's leaderboards and StarTrack count them: each race is worth (100 + half your speed) x accuracy.
+  // A session is counted as they do it: from all its characters, mistakes and seconds together.
+  const racePoints = (wpm, acc) => (100 + wpm / 2) * acc / 100;
+  function sessionPoints(r) {
+    let chars = 0, bad = 0, secs = 0;
+    for (let i = 0; i + 3 < r.length; i += 4) { const c = r[i] * r[i + 3] / 1200; chars += c; bad += c * (1 - r[i + 1] / 1000); secs += r[i + 3] / 10; }
+    return chars > 0 ? r.length / 4 * racePoints(chars * 12 / secs, 100 - bad / chars * 100) : 0;
+  }
   // everything the recap shows, from the races themselves
   function sessionSum(s) {
     const n = s.r.length / 4, w = [];
@@ -2945,7 +2969,7 @@
     for (let i = 0; i < n; i++) { w.push(s.r[i * 4] / 10); acc += s.r[i * 4 + 1] / 10; if (s.r[i * 4 + 2] === 1) wins++; secs += s.r[i * 4 + 3] / 10; }
     const most = 60, step = Math.max(1, Math.ceil(n / most)), g = [];
     for (let i = 0; i < n; i += step) { const c = w.slice(i, i + step); g.push(Math.round(c.reduce((a, b) => a + b, 0) / c.length * 10) / 10); }
-    return { u: s.u, s: s.s, e: s.e, n: n + (+s.p || 0), k: n, avg: Math.round(w.reduce((a, b) => a + b, 0) / n * 10) / 10, best: Math.max(...w), at: w.indexOf(Math.max(...w)), acc: Math.round(acc / n * 10) / 10, wins, secs: Math.round(secs), step, g };
+    return { u: s.u, s: s.s, e: s.e, n: n + (+s.p || 0), k: n, avg: Math.round(w.reduce((a, b) => a + b, 0) / n * 10) / 10, best: Math.max(...w), at: w.indexOf(Math.max(...w)), acc: Math.round(acc / n * 10) / 10, wins, secs: Math.round(secs), pts: Math.round(sessionPoints(s.r) * 10) / 10, step, g };
   }
   // a session that is over moves to the list of past ones: the last 60, and the ten longest however old they are
   function closeSession(s) {
@@ -3071,8 +3095,11 @@
   const lasted = (ms) => { const m = Math.max(1, Math.round(ms / 60000)); return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ''}`; };
   const dayOf = (t) => { const d = new Date(t), a = new Date(), days = Math.round((new Date(a.getFullYear(), a.getMonth(), a.getDate()) - new Date(d.getFullYear(), d.getMonth(), d.getDate())) / 864e5); return days === 0 ? 'Today' : days === 1 ? 'Yesterday' : d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', ...(d.getFullYear() !== a.getFullYear() ? { year: 'numeric' } : {}) }); };
   const timeOf = (t) => new Date(t).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
-  // one session: the big number, four small ones, and the graph
+  // (a session from before 1.0.14 has no points saved: they come from its averages. Races Nightshift didn't see can't count.)
+  const pointsRow = (x) => { const p = x.pts > 0 ? x.pts : x.k * racePoints(x.avg, x.acc); return `<div class="u-big u-pts" title="Counted like StarTrack: (100 + half your WPM) × accuracy, for every race"><b>${num(p)}</b><span>${x.n === x.k ? 'points' : `points in ${num(x.k)} ${x.k === 1 ? 'race' : 'races'}`}</span><small>${(p / x.k).toFixed(1)} per race</small></div>`; };
+  // one session: the two big numbers, four small ones, and the graph
   const sessionCard = (x, h) => `<div class="u-big"><b>${num(x.n)}</b><span>${x.n === 1 ? 'race' : 'races'}</span><small>${lasted(x.e - x.s)}</small></div>
+    ${pointsRow(x)}
     <div class="u-four"><div><small>Average</small><b>${x.avg.toFixed(1)}</b></div><div><small>Best</small><b>${x.best.toFixed(1)}</b></div><div><small>Accuracy</small><b>${x.acc.toFixed(1)}%</b></div><div><small>Wins</small><b>${num(x.wins)}</b></div></div>${speedGraph(x, h)}`;
 
   // ---- the Session tab ----
@@ -3083,12 +3110,12 @@
     const s = sessionNow(), log = sessionLog(), past = sessionRaw() && !s ? [sessionSum(sessionRaw()), ...log.filter((x) => x.s !== sessionRaw().s)] : log;
     let html = '';
     if (sesView === 'now') {
-      html = s ? sessionCard(sessionSum(s), 146) : '<p class="u-none">No races in this session yet.</p>';
+      html = s ? sessionCard(sessionSum(s), 118) : '<p class="u-none">No races in this session yet.</p>';
     } else {
       // Recent: by date. Longest: the ten longest, this session among them. A click opens one.
       const top = sesView === 'longest', all = top && s ? [sessionSum(s), ...past] : past, list = top ? longest(all) : all, x = sesOpen && all.find((p) => p.s === sesOpen);
       const mine = (p) => s && p.s === s.s, nt = top ? longestNt() : 0;
-      if (x) html = `<button type="button" class="u-back" id="ntd-back">‹ ${mine(x) ? 'This session' : `${dayOf(x.s)}, ${timeOf(x.s)}`}</button>${sessionCard(x, 124)}`;
+      if (x) html = `<button type="button" class="u-back" id="ntd-back">‹ ${mine(x) ? 'This session' : `${dayOf(x.s)}, ${timeOf(x.s)}`}</button>${sessionCard(x, 96)}`;
       else {
         html = list.length ? `<div class="u-list${top ? ' u-ten' : ''}" data-g="ses">${list.map((p, i) => `<button type="button" data-v="${p.s}">${top ? `<u>${i + 1}</u>` : ''}<span>${mine(p) ? 'This session' : `${dayOf(p.s)}<small>${timeOf(p.s)}</small>`}</span><b>${num(p.n)}</b><em>${p.n === 1 ? 'race' : 'races'}</em><i>${p.avg.toFixed(1)}<small> WPM</small></i></button>`).join('')}</div>`
           : `<p class="u-none">${top ? 'No sessions yet.' : 'Your sessions are listed here once they end.<br>A session ends after a half-hour break.'}</p>`;
@@ -3115,7 +3142,7 @@
     if (n - before < 5) return;                 // a quick look at the garage between two races is not the end of a session
     recap = document.createElement('div');
     recap.className = 'ntd-recap';
-    recap.innerHTML = `<div class="u-head"><b>${Date.now() - s.e < SESSION_GAP ? 'Session recap' : 'Your last session'}</b><button type="button" aria-label="Close" title="Close">✕</button></div>${sessionCard(sessionSum(s), 116)}`;
+    recap.innerHTML = `<div class="u-head"><b>${Date.now() - s.e < SESSION_GAP ? 'Session recap' : 'Your last session'}</b><button type="button" aria-label="Close" title="Close">✕</button></div>${sessionCard(sessionSum(s), 108)}`;
     recap.querySelector('button').addEventListener('click', () => { if (recap) recap.classList.remove('u-in'); setTimeout(() => { if (recap) { recap.remove(); recap = null; } }, 260); });
     ui.insertBefore(recap, btn);
     requestAnimationFrame(() => requestAnimationFrame(() => { if (recap) recap.classList.add('u-in'); }));
