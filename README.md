@@ -100,6 +100,7 @@ please message **chaze059** on Discord or [open an issue](https://github.com/ch-
 - A change of track starts with your next race, because the game loads the track when a race starts.
 - Nightshift never types for you, never changes races or scores, and doesn't collect or send any data. Your settings
   and sessions are stored only in your own browser.
+- Sessions are also saved a second time in Tampermonkey, so they come back if the site's data gets cleared.
 
 ## Free, with optional tips
 
